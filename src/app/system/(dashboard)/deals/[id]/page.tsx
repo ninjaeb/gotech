@@ -155,9 +155,17 @@ export default async function DealDetailPage({
         breadcrumbs={[{ label: "Deals", href: "/system/deals" }, { label: deal.title }]}
         title={deal.title}
         description={
-          [deal.company?.name, deal.contact && fullName(deal.contact.firstName, deal.contact.lastName)]
-            .filter(Boolean)
-            .join(" · ") || undefined
+          deal.company || deal.contact ? (
+            <>
+              {deal.company && (
+                <Link href={`/system/companies/${deal.company.id}`} className="text-indigo-600 hover:underline">
+                  {deal.company.name}
+                </Link>
+              )}
+              {deal.company && deal.contact && " · "}
+              {deal.contact && fullName(deal.contact.firstName, deal.contact.lastName)}
+            </>
+          ) : undefined
         }
         actions={
           <>

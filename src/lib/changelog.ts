@@ -10,6 +10,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.97",
+    date: "2026-11-28",
+    title: "Deal page: company name under the title is clickable",
+    changes: [
+      "The company name shown under a deal's title (e.g. \"00 - Gotka Technologies\") now links straight to that company's own page, instead of being plain text — the Details panel's own Company row already linked there, this just matches it",
+    ],
+  },
+  {
     version: "1.96",
     date: "2026-10-22",
     title: "Business card scan: explicit camera and gallery buttons",
