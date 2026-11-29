@@ -11,6 +11,7 @@ import { applyPipelineTaskTemplate } from "@/app/actions/pipelines";
 import { ensureTestimonialRequestForWonDeal } from "@/app/actions/testimonials";
 import { requireSalesAction } from "@/lib/auth/dal";
 import { syncReferralCommissionForDeal } from "@/lib/referrals";
+import { syncProjectAllocationForDeal } from "@/lib/profit-sharing/sync";
 import { withFlash } from "@/lib/utils";
 
 // Only a quote the client actually received counts toward the Won gate —
@@ -26,6 +27,7 @@ const dealSchema = z.object({
   companyId: z.string().trim().optional(),
   contactId: z.string().trim().optional(),
   ownerId: z.string().trim().optional(),
+  rateCardId: z.string().trim().optional(),
   notes: z.string().trim().optional(),
   source: z.string().trim().optional(),
 });
@@ -40,6 +42,7 @@ function parseDealForm(formData: FormData) {
     companyId: formData.get("companyId"),
     contactId: formData.get("contactId"),
     ownerId: formData.get("ownerId"),
+    rateCardId: formData.get("rateCardId"),
     notes: formData.get("notes"),
     source: formData.get("source"),
   });
@@ -58,6 +61,7 @@ function parseDealForm(formData: FormData) {
     companyId: data.companyId || null,
     contactId: data.contactId || null,
     ownerId: data.ownerId || null,
+    rateCardId: data.rateCardId || null,
     notes: data.notes || null,
     source: (data.source || null) as LeadSource | null,
   };
@@ -176,6 +180,7 @@ export async function updateDeal(
   // Every edit, not just a stage change: a won deal's value is often filled
   // in after the fact, and a still-pending commission re-prices from it.
   await syncReferralCommissionForDeal(id, targetStage.isWon);
+  await syncProjectAllocationForDeal(id, targetStage.isWon);
 
   revalidateDealPaths(id, previous.companyId, previous.contactId);
   revalidateDealPaths(id, data.companyId, data.contactId);
@@ -218,6 +223,7 @@ export async function changeDealStage(id: string, pipelineStageId: string): Prom
     await ensureTestimonialRequestForWonDeal(previous.contactId);
   }
   await syncReferralCommissionForDeal(id, targetStage.isWon);
+  await syncProjectAllocationForDeal(id, targetStage.isWon);
 
   revalidateDealPaths(id, previous.companyId, previous.contactId);
 }

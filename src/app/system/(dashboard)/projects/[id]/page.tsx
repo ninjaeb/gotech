@@ -17,6 +17,7 @@ import { TaskQuickForm } from "@/components/tasks/task-quick-form";
 import { ProjectStatusSelect } from "@/components/projects/project-status-select";
 import { InvoiceStatusSelect } from "@/components/invoices/invoice-status-select";
 import { ProjectBudgetPanel } from "@/components/projects/project-budget-panel";
+import { ProjectProfitPanel } from "@/components/projects/project-profit-panel";
 import { PROJECT_STATUS_BADGE_CLASSES, PROJECT_STATUS_LABELS } from "@/lib/labels";
 import { formatCurrency, formatDate, formatDateInput, formatMinutes, fullName } from "@/lib/format";
 import { getCurrency } from "@/lib/settings";
@@ -36,7 +37,7 @@ export default async function ProjectDetailPage({
   // Status and budget/timeline are Technical's delivery work too, alongside Admin.
   const canManageDelivery = currentUser.role === "ADMIN" || currentUser.role === "TECHNICAL";
 
-  const [currency, project, timeLogged, users] = await Promise.all([
+  const [currency, project, timeLogged, users, allocation, payables, freelancers] = await Promise.all([
     getCurrency(),
     db.project.findUnique({
       where: { id },
@@ -62,6 +63,13 @@ export default async function ProjectDetailPage({
       select: { minutes: true, user: { select: { hourlyRate: true } } },
     }),
     db.user.findMany({ where: { role: { not: "PARTNER" } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.projectAllocation.findUnique({ where: { projectId: id } }),
+    db.payable.findMany({
+      where: { projectId: id },
+      orderBy: { createdAt: "asc" },
+      include: { payee: { select: { name: true } }, freelancer: { select: { name: true } } },
+    }),
+    db.freelancer.findMany({ where: { archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
 
   if (!project) notFound();
@@ -151,6 +159,45 @@ export default async function ProjectDetailPage({
               />
             </CardBody>
           </Card>
+
+          {canManage && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Profit sharing</CardTitle>
+                <Link href="/system/payables" className="text-xs text-indigo-500 hover:text-indigo-600 dark:text-indigo-400">
+                  Payables queue →
+                </Link>
+              </CardHeader>
+              <CardBody>
+                <ProjectProfitPanel
+                  projectId={project.id}
+                  allocation={
+                    allocation && {
+                      allocatedDealValue: Number(allocation.allocatedDealValue),
+                      freelancerBudget: Number(allocation.freelancerBudget),
+                      ctoFeeAmount: Number(allocation.ctoFeeAmount),
+                      salesCommissionAmount: Number(allocation.salesCommissionAmount),
+                      warrantyAmount: Number(allocation.warrantyAmount),
+                      overheadAmount: Number(allocation.overheadAmount),
+                      netProfitAmount: Number(allocation.netProfitAmount),
+                    }
+                  }
+                  payables={payables.map((payable) => ({
+                    id: payable.id,
+                    status: payable.status,
+                    label: payable.label,
+                    amount: Number(payable.amount),
+                    dueDate: payable.dueDate,
+                    paidAt: payable.paidAt,
+                    payeeName: payable.payee?.name ?? payable.freelancer?.name ?? null,
+                  }))}
+                  freelancers={freelancers}
+                  currency={currency}
+                  canManage={canManage}
+                />
+              </CardBody>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>

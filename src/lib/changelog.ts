@@ -10,6 +10,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.97",
+    date: "2026-11-29",
+    title: "Automatic profit sharing and won-deal earnings tracking",
+    changes: [
+      "Marking a deal Won now splits its full value into six layers — freelancer budget, CTO fee, sales commission, warranty buffer, overhead, and net profit — using a rate card and a stepped sales-commission plan (which band applies depends on whether the closer is the owner, a commission-only rep, or salaried), and re-splits automatically on every later edit until one of its payables actually moves",
+      "New Settings → Profit sharing area (admin-only) for managing rate cards, commission plans (stepped bands per sales-commission model), a freelancer directory, and which user collects the CTO fee",
+      "Deals now have an optional rate card picker; a project's own page shows its profit split and lets admins record a freelancer's deposit/midpoint/balance payment and mark fees paid, held, or void",
+      "New Payables (who's owed what, across every project) and Profit (net profit and payables by payee, year to date) pages for admins",
+    ],
+  },
+  {
     version: "1.96",
     date: "2026-10-22",
     title: "Business card scan: explicit camera and gallery buttons",
