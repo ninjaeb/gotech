@@ -9,6 +9,7 @@ export function ConfirmSubmitButton({
   size = "sm",
   className,
   disabled,
+  formAction,
 }: {
   confirmMessage: string;
   children: React.ReactNode;
@@ -16,11 +17,13 @@ export function ConfirmSubmitButton({
   size?: ButtonSize;
   className?: string;
   disabled?: boolean;
+  formAction?: string | ((formData: FormData) => void | Promise<void>);
 }) {
   return (
     <button
       type="submit"
       disabled={disabled}
+      formAction={formAction}
       className={buttonClasses(variant, size, className)}
       onClick={(event) => {
         if (!confirm(confirmMessage)) {

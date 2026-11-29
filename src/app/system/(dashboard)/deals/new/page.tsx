@@ -14,7 +14,7 @@ export default async function NewDealPage({
 }) {
   const { companyId, contactId, pipelineId } = await searchParams;
   const currentUser = await requireSales();
-  const [currency, companies, contacts, pipelines, defaultPipeline, users] = await Promise.all([
+  const [currency, companies, contacts, pipelines, defaultPipeline, users, rateCards] = await Promise.all([
     getCurrency(),
     db.company.findMany({ orderBy: { name: "asc" } }),
     db.contact.findMany({
@@ -24,6 +24,7 @@ export default async function NewDealPage({
     getPipelinesWithStages(),
     getDefaultPipeline(),
     db.user.findMany({ where: { role: { not: "PARTNER" } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.rateCard.findMany({ where: { archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
 
   return (
@@ -40,6 +41,7 @@ export default async function NewDealPage({
             contacts={contacts}
             pipelines={pipelines}
             users={users}
+            rateCards={rateCards}
             defaultCompanyId={companyId}
             defaultContactId={contactId}
             defaultPipelineId={pipelineId ?? defaultPipeline.id}

@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { db } from "@/lib/db";
 import { DEFAULT_WEEKLY_HOURS, parseWeeklyHours, type WeeklyHours } from "@/lib/booking";
-import type { DirectoryApprovalMode } from "@/generated/prisma/client";
+import type { DirectoryApprovalMode, SalesCommissionModel } from "@/generated/prisma/client";
 
 const SETTINGS_ID = "singleton";
 
@@ -17,6 +17,8 @@ const DEFAULT_SETTINGS = {
   referralCommissionRate: 10,
   referralLandingUrl: "https://gotka.com/landing/new-business/",
   directoryApprovalMode: "EVERY_SUBMISSION" as DirectoryApprovalMode,
+  profitSharingCtoUserId: null as string | null,
+  profitSharingDefaultSalesModel: "COMMISSION_ONLY" as SalesCommissionModel,
   businessName: "",
   businessRegistrationNo: null as string | null,
   businessAddress: null as string | null,
@@ -161,6 +163,28 @@ export async function setDirectoryApprovalMode(mode: DirectoryApprovalMode) {
     where: { id: SETTINGS_ID },
     create: { id: SETTINGS_ID, directoryApprovalMode: mode },
     update: { directoryApprovalMode: mode },
+  });
+}
+
+// Settings → Profit sharing. ctoUserId is who every won deal's CTO_FEE
+// Payable is owed to (there's no Role.CTO — one admin-designated user is
+// enough); defaultSalesModel is the SalesCommissionModel used when a deal's
+// owner has none of their own set (Settings → Team). See
+// src/lib/profit-sharing/sync.ts.
+export async function getProfitSharingSettings() {
+  const settings = await getSettings();
+  return {
+    ctoUserId: settings.profitSharingCtoUserId,
+    defaultSalesModel: settings.profitSharingDefaultSalesModel,
+  };
+}
+
+export async function setProfitSharingSettings(data: { ctoUserId: string | null; defaultSalesModel: SalesCommissionModel }) {
+  const values = { profitSharingCtoUserId: data.ctoUserId, profitSharingDefaultSalesModel: data.defaultSalesModel };
+  await db.settings.upsert({
+    where: { id: SETTINGS_ID },
+    create: { id: SETTINGS_ID, ...values },
+    update: values,
   });
 }
 

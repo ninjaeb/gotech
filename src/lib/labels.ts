@@ -6,12 +6,15 @@ import {
   DocumentEventType,
   DirectoryLeadStatus,
   EnrollmentStatus,
+  FreelancerStageKind,
   Industry,
   InvoiceStatus,
   LeadSource,
   LifecycleStage,
   PartnerDealStatus,
   PartnerListingStatus,
+  PayableLayer,
+  PayableStatus,
   ProductServiceType,
   ProjectStatus,
   QuoteStatus,
@@ -405,6 +408,36 @@ export const INVOICE_STATUS_BADGE_CLASSES: Record<InvoiceStatus, string> = {
   SENT: "bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-950 dark:text-sky-300 dark:ring-sky-500/30",
   VIEWED: "bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950 dark:text-amber-300 dark:ring-amber-500/30",
   VOID: "bg-slate-100 text-slate-500 ring-slate-600/20 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-500/30",
+};
+
+export const PAYABLE_LAYER_LABELS: Record<PayableLayer, string> = {
+  FREELANCER: "Freelancer",
+  CTO_FEE: "CTO fee",
+  SALES_COMMISSION: "Sales commission",
+  WARRANTY: "Warranty buffer",
+  OVERHEAD: "Overhead",
+};
+
+export const PAYABLE_STATUS_LABELS: Record<PayableStatus, string> = {
+  PENDING: "Pending",
+  DUE: "Due",
+  HELD: "Held",
+  PAID: "Paid",
+  VOID: "Void",
+};
+
+export const PAYABLE_STATUS_BADGE_CLASSES: Record<PayableStatus, string> = {
+  PENDING: "bg-slate-100 text-slate-700 ring-slate-600/20 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-500/30",
+  DUE: "bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950 dark:text-amber-300 dark:ring-amber-500/30",
+  HELD: "bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-950 dark:text-sky-300 dark:ring-sky-500/30",
+  PAID: "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-500/30",
+  VOID: "bg-slate-100 text-slate-500 ring-slate-600/20 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-500/30",
+};
+
+export const FREELANCER_STAGE_LABELS: Record<FreelancerStageKind, string> = {
+  DEPOSIT: "Deposit",
+  MIDPOINT: "Midpoint",
+  BALANCE: "Balance",
 };
 
 export const ENROLLMENT_STATUS_LABELS: Record<EnrollmentStatus, string> = {

@@ -4,6 +4,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Banknote,
   Building2,
   CheckSquare,
   FolderKanban,
@@ -13,6 +14,7 @@ import {
   ListFilter,
   Mail,
   MessageCircle,
+  PiggyBank,
   Settings,
   Trophy,
   Users,
@@ -48,6 +50,8 @@ const NAV_ITEMS = [
   { href: "/system/tasks", label: "Tasks", icon: CheckSquare, roles: null, iconColor: "text-rose-400" },
   { href: "/system/leaderboard", label: "Leaderboard", icon: Trophy, roles: ["ADMIN", "SALES"], iconColor: "text-amber-400" },
   { href: "/system/referrals", label: "Referrals", icon: Handshake, roles: ["ADMIN"], iconColor: "text-teal-400" },
+  { href: "/system/payables", label: "Payables", icon: Banknote, roles: ["ADMIN"], iconColor: "text-lime-400" },
+  { href: "/system/profit", label: "Profit", icon: PiggyBank, roles: ["ADMIN"], iconColor: "text-green-400" },
   { href: "/system/settings", label: "Settings", icon: Settings, roles: null, iconColor: "text-slate-400" },
 ];
 

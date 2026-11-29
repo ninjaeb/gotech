@@ -13,6 +13,7 @@ import { LEAD_SOURCES, LEAD_SOURCE_LABELS } from "@/lib/labels";
 type ContactOption = Pick<Contact, "id" | "firstName" | "lastName" | "companyId">;
 type PipelineOption = { id: string; name: string; stages: { id: string; name: string }[] };
 type UserOption = { id: string; name: string };
+type RateCardOption = { id: string; name: string };
 
 // Plain-number/plain-object shape, not the Prisma-generated Deal type —
 // that carries `value` as a Decimal, which can't cross the Server -> Client
@@ -26,6 +27,7 @@ type DealDraft = {
   companyId: string | null;
   contactId: string | null;
   ownerId: string | null;
+  rateCardId: string | null;
   expectedCloseDate: Date | null;
   notes: string | null;
   source: LeadSource | null;
@@ -38,6 +40,7 @@ export function DealForm({
   contacts,
   pipelines,
   users,
+  rateCards,
   defaultCompanyId,
   defaultContactId,
   defaultPipelineId,
@@ -51,6 +54,7 @@ export function DealForm({
   contacts: ContactOption[];
   pipelines: PipelineOption[];
   users: UserOption[];
+  rateCards: RateCardOption[];
   defaultCompanyId?: string;
   defaultContactId?: string;
   defaultPipelineId?: string;
@@ -140,6 +144,17 @@ export function DealForm({
           {users.map((user) => (
             <option key={user.id} value={user.id}>
               {user.name}
+            </option>
+          ))}
+        </Select>
+      </FieldGroup>
+
+      <FieldGroup label="Rate card" htmlFor="rateCardId">
+        <Select id="rateCardId" name="rateCardId" defaultValue={deal?.rateCardId ?? ""}>
+          <option value="">Default rate card</option>
+          {rateCards.map((rateCard) => (
+            <option key={rateCard.id} value={rateCard.id}>
+              {rateCard.name}
             </option>
           ))}
         </Select>

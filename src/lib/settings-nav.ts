@@ -13,6 +13,7 @@ export const SETTINGS_SUB_ITEMS = [
   { href: "/system/settings/team", label: "Team", adminOnly: true },
   { href: "/system/settings/forms", label: "Forms & Booking", adminOnly: true },
   { href: "/system/settings/referrals", label: "Referrals", adminOnly: true },
+  { href: "/system/settings/profit-sharing", label: "Profit sharing", adminOnly: true },
   { href: "/system/settings/directory", label: "Directory", adminOnly: true },
   { href: "/system/settings/integrations", label: "Integrations", adminOnly: true },
   { href: "/system/settings/changelog", label: "Changelog", adminOnly: false },
