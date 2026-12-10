@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ContactAvatar } from "@/components/contacts/contact-avatar";
 import { LifecycleStageFilterSelect } from "@/components/contacts/lifecycle-stage-filter-select";
+import { TagFilterSelect } from "@/components/contacts/tag-filter-select";
 import { fullName } from "@/lib/format";
 import { LIFECYCLE_STAGE_BADGE_CLASSES, LIFECYCLE_STAGE_LABELS } from "@/lib/labels";
 import type { LifecycleStage } from "@/generated/prisma/client";
@@ -23,9 +24,20 @@ type ContactRow = {
   photoUrl: string | null;
   lifecycleStage: LifecycleStage | null;
   company: { name: string } | null;
+  tags: { name: string }[];
 };
 
-export function ContactSearchList({ contacts, stage }: { contacts: ContactRow[]; stage?: string }) {
+export function ContactSearchList({
+  contacts,
+  stage,
+  tag,
+  allTagNames,
+}: {
+  contacts: ContactRow[];
+  stage?: string;
+  tag?: string;
+  allTagNames: string[];
+}) {
   const [query, setQuery] = useState("");
 
   const filtered = useMemo(() => {
@@ -41,7 +53,7 @@ export function ContactSearchList({ contacts, stage }: { contacts: ContactRow[];
     });
   }, [contacts, query]);
 
-  const hasActiveFilters = query.trim().length > 0 || !!stage;
+  const hasActiveFilters = query.trim().length > 0 || !!stage || !!tag;
 
   return (
     <div>
@@ -57,6 +69,7 @@ export function ContactSearchList({ contacts, stage }: { contacts: ContactRow[];
           />
         </div>
         <LifecycleStageFilterSelect defaultValue={stage} />
+        <TagFilterSelect defaultValue={tag} tagNames={allTagNames} />
       </form>
 
       {filtered.length === 0 ? (
@@ -103,6 +116,13 @@ export function ContactSearchList({ contacts, stage }: { contacts: ContactRow[];
                         "—"}
                     </p>
                   </div>
+                  {contact.tags.length > 0 && (
+                    <div className="hidden shrink-0 items-center gap-1 sm:flex">
+                      {contact.tags.map((tag) => (
+                        <Badge key={tag.name}>{tag.name}</Badge>
+                      ))}
+                    </div>
+                  )}
                   {contact.lifecycleStage && (
                     <Badge className={`shrink-0 ${LIFECYCLE_STAGE_BADGE_CLASSES[contact.lifecycleStage]}`}>
                       {LIFECYCLE_STAGE_LABELS[contact.lifecycleStage]}

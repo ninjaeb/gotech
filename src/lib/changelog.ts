@@ -10,6 +10,15 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.98",
+    date: "2026-12-10",
+    title: "Contacts: free-text, reusable tags",
+    changes: [
+      "A contact's Details card now has a Tags field — type a name and press Enter (or pick a suggestion) to add it, click the × on a chip to remove it; typing an existing tag's name, in any case, reuses that same tag instead of creating a near-duplicate",
+      "The Contacts list shows each contact's tags and gets a new \"All tags\" filter alongside the existing stage filter",
+    ],
+  },
+  {
     version: "1.97",
     date: "2026-11-29",
     title: "Automatic profit sharing and won-deal earnings tracking",
