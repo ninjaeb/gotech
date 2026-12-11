@@ -15,6 +15,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: "Scanned business cards are now saved onto the contact, not just read for their text",
     changes: [
       "Scanning a business card while creating a contact (system CRM or Business Portal) now keeps the photo itself on the contact, not just the name/title/company it read off it — you're prompted for an optional photo of the back right after the front is captured",
+      "If the back lists services or products, they're now read too and pre-filled into the contact's Notes (e.g. \"Services (from card back): Web design, SEO, and social media management\") — reviewable and editable before saving, like the rest of a scanned card's fields",
       "Contact and Business Portal contact forms gained a Business card field (front/back) for uploading, replacing, or removing a card photo by hand, same as the existing contact Photo field",
       "A contact's saved business card photos now show on its detail page, click to zoom",
     ],

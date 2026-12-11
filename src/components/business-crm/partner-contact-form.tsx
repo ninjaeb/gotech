@@ -203,7 +203,7 @@ export function PartnerContactForm({
           id="notes"
           name="notes"
           rows={4}
-          defaultValue={values?.notes ?? contact?.notes ?? ""}
+          defaultValue={values?.notes ?? contact?.notes ?? prefill?.notes ?? ""}
           placeholder="Anything worth remembering about this contact…"
         />
       </FieldGroup>

@@ -24,4 +24,10 @@ export type ContactDraft = {
   // not just read for its text and discarded.
   businessCardFrontUrl?: string;
   businessCardBackUrl?: string;
+  // Set only when a back photo was captured and the scan found something
+  // worth keeping on it (e.g. a list of services) — never from a vCard
+  // import. Pre-filled into the Notes field, same as the other fields
+  // above, so the user reviews/edits it before saving rather than it being
+  // silently written in.
+  notes?: string;
 };
