@@ -38,6 +38,7 @@ import { readSectionLayout } from "@/lib/section-layout";
 import { cn } from "@/lib/utils";
 
 type Scope = "me" | "team";
+type RecentFilter = "all" | "contacts" | "companies";
 
 // The hero banner and stat-tile rows above this stay fixed — they're page
 // chrome, not Card sections, and don't fit the main/sidebar shape
@@ -52,7 +53,7 @@ const DEFAULT_LAYOUT = {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ scope?: string }>;
+  searchParams: Promise<{ scope?: string; recent?: string }>;
 }) {
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
@@ -70,9 +71,22 @@ export default async function DashboardPage({
   // opens onto their own book — same "default to me, let them switch"
   // idiom the Tasks page uses for its assignee filter. Neither role is
   // locked to its default; the toggle below just picks the starting tab.
-  const { scope: scopeParam } = await searchParams;
+  const { scope: scopeParam, recent: recentParam } = await searchParams;
   const scope: Scope = scopeParam === "me" || scopeParam === "team" ? scopeParam : currentUser.role === "ADMIN" ? "team" : "me";
   const dealScopeWhere = scope === "me" ? { ownerId: currentUser.id } : {};
+  const recentFilter: RecentFilter =
+    recentParam === "contacts" || recentParam === "companies" ? recentParam : "all";
+  // Preserves the other toggle (scope ↔ recent) across either one's own
+  // Link clicks — both tab rows build the query string from both current
+  // values, only overriding the one the clicked tab controls. The recent
+  // filter's own tabs also jump back down to the card via the anchor, since
+  // a fresh page load would otherwise drop the scroll position.
+  function dashboardHref(overrides: { scope?: Scope; recent?: RecentFilter }, anchor?: string) {
+    const params = new URLSearchParams();
+    params.set("scope", overrides.scope ?? scope);
+    params.set("recent", overrides.recent ?? recentFilter);
+    return `/system?${params.toString()}${anchor ? `#${anchor}` : ""}`;
+  }
 
   const contactSelect = { id: true, firstName: true, lastName: true, email: true, phone: true } as const;
   // Quote validity is a calendar date in the org's own timezone (see
@@ -230,12 +244,12 @@ export default async function DashboardPage({
     // show; see the "Recently added" card below.
     db.contact.findMany({
       orderBy: { createdAt: "desc" },
-      take: 6,
+      take: 8,
       select: { id: true, firstName: true, lastName: true, email: true, createdAt: true, company: { select: { name: true } } },
     }),
     db.company.findMany({
       orderBy: { createdAt: "desc" },
-      take: 6,
+      take: 8,
       select: { id: true, name: true, industry: true, createdAt: true, _count: { select: { contacts: true } } },
     }),
   ]);
@@ -374,29 +388,36 @@ export default async function DashboardPage({
 
   const layout = readSectionLayout(currentUser.sectionLayout, "dashboard", DEFAULT_LAYOUT);
 
-  // Merges the two freshest-first lists back into one, same "most recently
-  // added wins" ordering a sales rep actually wants when scanning for who's
-  // new and still needs a first touch.
-  const recentlyAdded = [
-    ...recentContacts.map((contact) => ({
-      type: "contact" as const,
-      id: contact.id,
-      createdAt: contact.createdAt,
-      title: fullName(contact.firstName, contact.lastName),
-      subtitle: contact.company?.name ?? contact.email ?? "No company",
-    })),
-    ...recentCompanies.map((company) => ({
-      type: "company" as const,
-      id: company.id,
-      createdAt: company.createdAt,
-      title: company.name,
-      subtitle: company.industry
-        ? INDUSTRY_LABELS[company.industry]
-        : `${company._count.contacts} ${company._count.contacts === 1 ? "contact" : "contacts"}`,
-    })),
-  ]
-    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-    .slice(0, 8);
+  // One shared row shape for both types, so the card's list rendering below
+  // doesn't need to know which kind of record it's looking at.
+  const recentContactRows = recentContacts.map((contact) => ({
+    type: "contact" as const,
+    id: contact.id,
+    createdAt: contact.createdAt,
+    title: fullName(contact.firstName, contact.lastName),
+    subtitle: contact.company?.name ?? contact.email ?? "No company",
+  }));
+  const recentCompanyRows = recentCompanies.map((company) => ({
+    type: "company" as const,
+    id: company.id,
+    createdAt: company.createdAt,
+    title: company.name,
+    subtitle: company.industry
+      ? INDUSTRY_LABELS[company.industry]
+      : `${company._count.contacts} ${company._count.contacts === 1 ? "contact" : "contacts"}`,
+  }));
+  // "All" merges the two freshest-first lists back into one — same "most
+  // recently added wins" ordering a sales rep actually wants when scanning
+  // for who's new and still needs a first touch. The Contacts/Companies
+  // tabs just show that type's own list instead, un-merged.
+  const recentlyAdded =
+    recentFilter === "contacts"
+      ? recentContactRows.slice(0, 8)
+      : recentFilter === "companies"
+        ? recentCompanyRows.slice(0, 8)
+        : [...recentContactRows, ...recentCompanyRows]
+            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+            .slice(0, 8);
 
   return (
     <div>
@@ -411,7 +432,7 @@ export default async function DashboardPage({
             ] as const).map((tab) => (
               <Link
                 key={tab.key}
-                href={`/system?scope=${tab.key}`}
+                href={dashboardHref({ scope: tab.key })}
                 className={cn(
                   "rounded-full px-3 py-1 text-xs font-medium",
                   tab.key === scope
@@ -593,7 +614,7 @@ export default async function DashboardPage({
         initialLayout={layout}
         sections={{
           recentlyAdded: (
-            <Card>
+            <Card id="recently-added">
               <CardHeader>
                 <CardTitle>Recently added</CardTitle>
                 <div className="flex gap-1">
@@ -615,10 +636,34 @@ export default async function DashboardPage({
                   </Link>
                 </div>
               </CardHeader>
+              <div className="flex gap-1.5 border-b border-slate-100 px-5 py-2.5 dark:border-neutral-800">
+                {([
+                  { key: "all", label: "All" },
+                  { key: "contacts", label: "Contacts" },
+                  { key: "companies", label: "Companies" },
+                ] as const).map((tab) => (
+                  <Link
+                    key={tab.key}
+                    href={dashboardHref({ recent: tab.key }, "recently-added")}
+                    className={cn(
+                      "rounded-full px-2.5 py-1 text-xs font-medium",
+                      tab.key === recentFilter
+                        ? "bg-indigo-600 text-white"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-neutral-800 dark:text-slate-300 dark:hover:bg-neutral-700",
+                    )}
+                  >
+                    {tab.label}
+                  </Link>
+                ))}
+              </div>
               <CardBody className="p-0">
                 {recentlyAdded.length === 0 ? (
                   <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
-                    Nothing added yet.
+                    {recentFilter === "contacts"
+                      ? "No contacts added yet."
+                      : recentFilter === "companies"
+                        ? "No companies added yet."
+                        : "Nothing added yet."}
                   </p>
                 ) : (
                   <ul className="divide-y divide-slate-100 dark:divide-neutral-800">
