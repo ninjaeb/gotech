@@ -230,7 +230,7 @@ model User {
   referralCommissions                    ReferralCommission[]
   referralWithdrawals                    ReferralWithdrawal[]
   profitSharingPayables                  Payable[]
-  profitSharingCtoFor                    Settings[]              @relation("ProfitSharingCtoUser")
+  profitSharingCtoFor                    Settings[]                          @relation("ProfitSharingCtoUser")
   timeEntries                            TimeEntry[]
   sequenceEnrollments                    SequenceEnrollment[]
   assignedTasks                          TaskAssignee[]
@@ -452,29 +452,29 @@ model Settings {
   // src/app/actions/quotes.ts), so editing these never rewrites what a
   // client already received. The logo lives in its own BusinessLogo row so
   // getSettings() — read on nearly every page — never carries a blob.
-  businessName           String  @default("")
-  businessRegistrationNo String? // SSM no.
-  businessAddress        String? @db.Text
-  businessPhone          String?
-  businessEmail          String?
-  businessWebsite        String?
+  businessName                   String  @default("")
+  businessRegistrationNo         String? // SSM no.
+  businessAddress                String? @db.Text
+  businessPhone                  String?
+  businessEmail                  String?
+  businessWebsite                String?
   // Tax is generic: a label + a percent rate + a per-line taxable flag. The
   // org isn't SST-registered yet, so the rate stays 0 (no tax line renders)
   // until an admin turns it on here.
-  taxLabel          String  @default("SST")
-  taxRate           Decimal @default(0) @db.Decimal(5, 2)
-  taxRegistrationNo String?
+  taxLabel                       String  @default("SST")
+  taxRate                        Decimal @default(0) @db.Decimal(5, 2)
+  taxRegistrationNo              String?
   // Numbering: continuous sequences (see DocumentSequence); prefix/padding
   // changes only affect numbers allocated after the change.
-  quoteNumberPrefix   String @default("Q-")
-  invoiceNumberPrefix String @default("INV-")
-  numberPadding       Int    @default(4)
+  quoteNumberPrefix              String  @default("Q-")
+  invoiceNumberPrefix            String  @default("INV-")
+  numberPadding                  Int     @default(4)
   // Defaults for new documents.
-  quoteValidityDays   Int     @default(30)
-  invoiceDueDays      Int     @default(14)
-  defaultQuoteTerms   String? @db.Text
-  defaultInvoiceNotes String? @db.Text
-  paymentInstructions String? @db.Text // bank / DuitNow details, printed on invoices
+  quoteValidityDays              Int     @default(30)
+  invoiceDueDays                 Int     @default(14)
+  defaultQuoteTerms              String? @db.Text
+  defaultInvoiceNotes            String? @db.Text
+  paymentInstructions            String? @db.Text // bank / DuitNow details, printed on invoices
   // When a quote is accepted, copy its total onto Deal.value (which the
   // leaderboard and referral commissions key off) — see applyQuoteValueToDeal.
   syncDealValueFromAcceptedQuote Boolean @default(true)
@@ -619,6 +619,7 @@ model Contact {
   sequenceEnrollments         SequenceEnrollment[]
   mentionNotifications        WhatsAppMentionNotification[]
   listMemberships             ContactListMember[]
+  tags                        ContactTag[]
   testimonials                Testimonial[]
   newsletterRecipients        NewsletterRecipient[]
   whatsAppBroadcastRecipients WhatsAppBroadcastRecipient[]
@@ -678,6 +679,35 @@ model ContactListMember {
 
   @@unique([listId, contactId])
   @@index([contactId])
+}
+
+// A free-text, reusable label a Contact can carry — created on the fly from
+// the tag input (see addContactTag in src/app/actions/contacts.ts) rather
+// than curated ahead of time in Settings, so there's no separate admin
+// screen for managing the set of tags. addContactTag trims and
+// case-insensitively matches an existing Tag before creating a new one, so
+// "VIP" and "vip" collapse onto the same row. A Tag with no contacts left
+// is kept, not deleted, so its name still autocompletes for reuse.
+model Tag {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  contacts ContactTag[]
+}
+
+model ContactTag {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId String
+
+  tag   Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  tagId String
+
+  @@unique([contactId, tagId])
+  @@index([tagId])
 }
 
 // A client-side portal login, entirely separate from the internal User
@@ -1005,8 +1035,8 @@ model Freelancer {
   name            String
   email           String?
   phone           String?
-  skillTags       String?   // free-text, comma-separated
-  payoutMethod    String?   // "Bank transfer", "PayPal", ...
+  skillTags       String? // free-text, comma-separated
+  payoutMethod    String? // "Bank transfer", "PayPal", ...
   bankName        String?
   bankAccountNo   String?
   bankAccountName String?
@@ -1059,18 +1089,18 @@ model ProjectAllocation {
 // of a UNION of several tables. See PayableLayer/PayableStatus above and
 // src/app/actions/payables.ts.
 model Payable {
-  id              String              @id @default(cuid())
+  id              String        @id @default(cuid())
   layer           PayableLayer
-  status          PayableStatus       @default(PENDING)
+  status          PayableStatus @default(PENDING)
   label           String // "CTO fee", "Sales commission", "Warranty buffer", "Deposit", ...
-  amount          Decimal             @db.Decimal(12, 2)
+  amount          Decimal       @db.Decimal(12, 2)
   dueDate         DateTime?
   paidAt          DateTime?
-  paidAmount      Decimal?            @db.Decimal(12, 2)
+  paidAmount      Decimal?      @db.Decimal(12, 2)
   payoutReference String? // bank ref / cheque no — free text
-  note            String?             @db.Text
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
+  note            String?       @db.Text
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
   project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   projectId String
@@ -1500,8 +1530,8 @@ model Quote {
   notes  String?     @db.Text // terms shown to the client under the line items
 
   number      String? // null while DRAFT; root allocated by issueQuote, revisions inherit it
-  revision    Int     @default(1)
-  shareToken  String? @unique // per revision, set at issue; /q/[token]
+  revision    Int       @default(1)
+  shareToken  String?   @unique // per revision, set at issue; /q/[token]
   issuedAt    DateTime?
   validUntil  DateTime? // UTC-midnight calendar date
   withdrawnAt DateTime? // staff cancelled an issued quote
@@ -1582,15 +1612,15 @@ model Quote {
 }
 
 model QuoteItem {
-  id          String  @id @default(cuid())
-  description String  @db.Text
-  quantity    Decimal @default(1) @db.Decimal(10, 2)
-  unitPrice   Decimal @default(0) @db.Decimal(12, 2)
+  id          String   @id @default(cuid())
+  description String   @db.Text
+  quantity    Decimal  @default(1) @db.Decimal(10, 2)
+  unitPrice   Decimal  @default(0) @db.Decimal(12, 2)
   unit        String? // e.g. "hour", "month" — copied from the catalog item at pick time
-  taxable     Boolean @default(true)
-  lineTotal   Decimal @default(0) @db.Decimal(12, 2) // round2(quantity × unitPrice), stored
+  taxable     Boolean  @default(true)
+  lineTotal   Decimal  @default(0) @db.Decimal(12, 2) // round2(quantity × unitPrice), stored
   unitCost    Decimal? @db.Decimal(12, 2) // catalog cost at pick time, for staff-only margin
-  sortOrder   Int     @default(0)
+  sortOrder   Int      @default(0)
 
   quote   Quote  @relation(fields: [quoteId], references: [id], onDelete: Cascade)
   quoteId String
@@ -2202,23 +2232,23 @@ model PartnerListing {
   slug   String               @unique
   status PartnerListingStatus @default(DRAFT)
 
-  companyName String
-  tagline     String?
-  description String?   @db.Text
-  services    Json // ServiceEntry[] (src/lib/directory.ts) — {title, description, price}, tolerant of an older listing's plain string[]
-  industry    Industry?
-  website     String?
-  address     String?   @db.Text // fuller street address, for the map embed and schema.org markup
+  companyName    String
+  tagline        String?
+  description    String?   @db.Text
+  services       Json // ServiceEntry[] (src/lib/directory.ts) — {title, description, price}, tolerant of an older listing's plain string[]
+  industry       Industry?
+  website        String?
+  address        String?   @db.Text // fuller street address, for the map embed and schema.org markup
   // State/province and country, split out from `address` — set by hand or
   // auto-filled from Google Places' address components (see
   // src/lib/google-places.ts) — used for the map embed/schema.org markup
   // alongside address, and never shown as their own line if left blank.
-  state       String?
-  country     String?
+  state          String?
+  country        String?
   operatingHours Json? // OperatingHours (src/lib/directory.ts) — one entry per day of week, each either a single open/close time range or null (closed)
-  faqs        Json? // FaqEntry[] (src/lib/directory.ts) — {question, answer}; also emitted as FAQPage JSON-LD for SEO/GEO
-  translations Json? // ListingTranslations (src/lib/directory.ts) — {zh?: {tagline, description, services, faqs}, ms?: {...}}; AI-translated (or hand-edited) copies of tagline/description/services/faqs for the directory's non-English locales, shown in place of the fields above when a visitor is browsing in that language
-  logoUrl     String?   @db.LongText // data: URL, same as Contact.photoUrl
+  faqs           Json? // FaqEntry[] (src/lib/directory.ts) — {question, answer}; also emitted as FAQPage JSON-LD for SEO/GEO
+  translations   Json? // ListingTranslations (src/lib/directory.ts) — {zh?: {tagline, description, services, faqs}, ms?: {...}}; AI-translated (or hand-edited) copies of tagline/description/services/faqs for the directory's non-English locales, shown in place of the fields above when a visitor is browsing in that language
+  logoUrl        String?   @db.LongText // data: URL, same as Contact.photoUrl
   // Optional overrides for the detail page's <title>/meta description (and,
   // through it, Open Graph/Twitter/JSON-LD) — see generateMetadata in
   // src/app/directory/[slug]/page.tsx. Falls back to the existing

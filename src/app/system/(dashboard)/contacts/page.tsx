@@ -11,22 +11,31 @@ import type { LifecycleStage, Prisma } from "@/generated/prisma/client";
 export default async function ContactsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string }>;
+  searchParams: Promise<{ stage?: string; tag?: string }>;
 }) {
   await requireSales();
-  const { stage: rawStage } = await searchParams;
+  const { stage: rawStage, tag: rawTag } = await searchParams;
   const stage = rawStage?.trim();
+  const tag = rawTag?.trim();
   const isValidStage = (value?: string): value is LifecycleStage =>
     !!value && LIFECYCLE_STAGES.includes(value as LifecycleStage);
 
   const where: Prisma.ContactWhereInput =
     stage === "unset" ? { lifecycleStage: null } : isValidStage(stage) ? { lifecycleStage: stage } : {};
+  if (tag) where.tags = { some: { tag: { name: tag } } };
 
-  const contacts = await db.contact.findMany({
-    where,
-    orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
-    include: { company: true },
-  });
+  const [contacts, allTags] = await Promise.all([
+    db.contact.findMany({
+      where,
+      orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+      include: { company: true, tags: { include: { tag: true } } },
+    }),
+    db.tag.findMany({ orderBy: { name: "asc" }, select: { name: true } }),
+  ]);
+  const contactRows = contacts.map((contact) => ({
+    ...contact,
+    tags: contact.tags.map((contactTag) => ({ name: contactTag.tag.name })),
+  }));
 
   return (
     <div>
@@ -47,7 +56,12 @@ export default async function ContactsPage({
         }
       />
 
-      <ContactSearchList contacts={contacts} stage={stage} />
+      <ContactSearchList
+        contacts={contactRows}
+        stage={stage}
+        tag={tag}
+        allTagNames={allTags.map((t) => t.name)}
+      />
     </div>
   );
 }
