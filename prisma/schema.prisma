@@ -561,6 +561,13 @@ model Contact {
   // sidesteps that entirely. @db.LongText because a base64-encoded image
   // comfortably exceeds the default column's size.
   photoUrl  String?  @db.LongText
+  // The business card itself (front/back), captured by the business-card
+  // scanner (src/app/actions/scan-business-card.ts) alongside the text it
+  // reads off the card — same data: URL storage as photoUrl above, and for
+  // the same reason. Back is optional (most cards are scanned front-only);
+  // front is only set once a scan actually produced one, never required.
+  businessCardFrontUrl String? @db.LongText
+  businessCardBackUrl  String? @db.LongText
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2461,6 +2468,11 @@ model PartnerContact {
   phone     String?
   title     String?
   notes     String?  @db.Text
+  // Same data: URL storage, same optional-back reasoning, as
+  // Contact.businessCardFrontUrl/businessCardBackUrl above — see that
+  // field's comment.
+  businessCardFrontUrl String? @db.LongText
+  businessCardBackUrl  String? @db.LongText
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

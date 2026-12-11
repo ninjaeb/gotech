@@ -10,6 +10,26 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.100",
+    date: "2026-12-11",
+    title: "The main Dashboard can now be rearranged",
+    changes: [
+      "The Dashboard's Pipeline by stage, High-value open deals, Deals going stale, Deals by source, Recently added, Top performers, My Tasks, and Tasks I Follow cards can now be dragged (or moved up/down/across columns with the small arrows) into whatever order and column suits you, same as the Deal/Company/Contact detail pages — it's remembered per-user, not per-browser",
+      "The hero pipeline banner and the stat-tile rows above those cards stay fixed at the top, since they're not the kind of section that makes sense to drag around",
+    ],
+  },
+  {
+    version: "1.99",
+    date: "2026-12-11",
+    title: "Scanned business cards are now saved onto the contact, not just read for their text",
+    changes: [
+      "Scanning a business card while creating a contact (system CRM or Business Portal) now keeps the photo itself on the contact, not just the name/title/company it read off it — you're prompted for an optional photo of the back right after the front is captured",
+      "If the back lists services or products, they're now read too and pre-filled into the contact's Notes (e.g. \"Services (from card back): Web design, SEO, and social media management\") — reviewable and editable before saving, like the rest of a scanned card's fields",
+      "Contact and Business Portal contact forms gained a Business card field (front/back) for uploading, replacing, or removing a card photo by hand, same as the existing contact Photo field",
+      "A contact's saved business card photos now show on its detail page, click to zoom",
+    ],
+  },
+  {
     version: "1.98",
     date: "2026-12-10",
     title: "Contacts: free-text, reusable tags",

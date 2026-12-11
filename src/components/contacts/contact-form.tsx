@@ -15,6 +15,91 @@ import { PHONE_FORMAT_HINT } from "@/lib/phone";
 // the (small but non-zero) delay of decoding and re-encoding on selection.
 const COMPRESS_ABOVE_BYTES = 800 * 1024;
 
+// One side (front or back) of the business-card fields below. Self-contained
+// since the parent form only cares about the input names it submits, not
+// this field's internal compressing/removed state. currentUrl is whichever
+// of contact.businessCardFrontUrl / prefill.businessCardFrontUrl applies —
+// carried forward via a hidden field so a scanned draft or an existing value
+// survives the round trip unless the user replaces or removes it.
+function BusinessCardPhotoField({
+  label,
+  fileFieldName,
+  dataUrlFieldName,
+  removeFieldName,
+  currentUrl,
+}: {
+  label: string;
+  fileFieldName: string;
+  dataUrlFieldName: string;
+  removeFieldName: string;
+  currentUrl?: string;
+}) {
+  const [status, setStatus] = useState<string | null>(null);
+  const [removed, setRemoved] = useState(false);
+
+  async function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) {
+      setStatus(null);
+      return;
+    }
+    setRemoved(false);
+    if (!file.type.startsWith("image/") || file.size <= COMPRESS_ABOVE_BYTES) {
+      setStatus(null);
+      return;
+    }
+    setStatus("Compressing…");
+    const compressed = await compressImage(file);
+    if (compressed === file) {
+      setStatus(null);
+      return;
+    }
+    const transfer = new DataTransfer();
+    transfer.items.add(compressed);
+    event.target.files = transfer.files;
+    setStatus(`Compressed from ${formatBytes(file.size)} to ${formatBytes(compressed.size)}.`);
+  }
+
+  return (
+    <div className="flex items-start gap-3">
+      {currentUrl && !removed && (
+        // eslint-disable-next-line @next/next/no-img-element -- data: URL, not an optimizable remote/static asset
+        <img
+          src={currentUrl}
+          alt=""
+          className="h-16 w-24 shrink-0 rounded-md border border-slate-200 object-cover dark:border-neutral-700"
+        />
+      )}
+      <div className="flex-1 space-y-2">
+        <p className="text-xs font-medium text-slate-600 dark:text-slate-400">{label}</p>
+        {currentUrl && !removed && (
+          <input type="hidden" name={dataUrlFieldName} defaultValue={currentUrl} />
+        )}
+        <input
+          name={fileFieldName}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          onChange={handleChange}
+          className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200 dark:text-slate-400 dark:file:bg-neutral-800 dark:file:text-slate-200 dark:hover:file:bg-neutral-700"
+        />
+        {status && <p className="text-xs text-slate-500 dark:text-slate-400">{status}</p>}
+        {currentUrl && (
+          <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+            <input
+              type="checkbox"
+              name={removeFieldName}
+              checked={removed}
+              onChange={(event) => setRemoved(event.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            />
+            Remove {label.toLowerCase()}
+          </label>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function ContactForm({
   action,
   contact,
@@ -174,12 +259,31 @@ export function ContactForm({
         </div>
       </FieldGroup>
 
+      <FieldGroup label="Business card" htmlFor="businessCardFrontPhoto">
+        <div className="space-y-3">
+          <BusinessCardPhotoField
+            label="Front"
+            fileFieldName="businessCardFrontPhoto"
+            dataUrlFieldName="businessCardFrontUrl"
+            removeFieldName="removeBusinessCardFront"
+            currentUrl={contact?.businessCardFrontUrl ?? prefill?.businessCardFrontUrl ?? undefined}
+          />
+          <BusinessCardPhotoField
+            label="Back"
+            fileFieldName="businessCardBackPhoto"
+            dataUrlFieldName="businessCardBackUrl"
+            removeFieldName="removeBusinessCardBack"
+            currentUrl={contact?.businessCardBackUrl ?? prefill?.businessCardBackUrl ?? undefined}
+          />
+        </div>
+      </FieldGroup>
+
       <FieldGroup label="Notes" htmlFor="notes">
         <Textarea
           id="notes"
           name="notes"
           rows={4}
-          defaultValue={values?.notes ?? contact?.notes ?? ""}
+          defaultValue={values?.notes ?? contact?.notes ?? prefill?.notes ?? ""}
           placeholder="Anything worth remembering about this contact…"
         />
       </FieldGroup>
