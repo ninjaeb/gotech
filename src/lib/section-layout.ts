@@ -1,6 +1,6 @@
 export type SectionZone = "main" | "sidebar";
 export type SectionLayout = { main: string[]; sidebar: string[] };
-export type PageType = "deal" | "company" | "contact";
+export type PageType = "deal" | "company" | "contact" | "dashboard";
 
 // Reconciles a saved layout against the current default (source of truth
 // for which section keys exist at all) — any key present in the default

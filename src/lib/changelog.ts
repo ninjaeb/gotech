@@ -10,6 +10,15 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.99",
+    date: "2026-12-11",
+    title: "The main Dashboard can now be rearranged",
+    changes: [
+      "The Dashboard's Pipeline by stage, High-value open deals, Deals going stale, Deals by source, Top performers, My Tasks, and Tasks I Follow cards can now be dragged (or moved up/down/across columns with the small arrows) into whatever order and column suits you, same as the Deal/Company/Contact detail pages — it's remembered per-user, not per-browser",
+      "The hero pipeline banner and the stat-tile rows above those cards stay fixed at the top, since they're not the kind of section that makes sense to drag around",
+    ],
+  },
+  {
     version: "1.98",
     date: "2026-12-11",
     title: "Scanned business cards are now saved onto the contact, not just read for their text",

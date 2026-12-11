@@ -24,6 +24,7 @@ import { TaskList } from "@/components/tasks/task-list";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { AiPipelineDiagnosis } from "@/components/dashboard/ai-pipeline-diagnosis";
+import { SectionBoard } from "@/components/layout/section-board";
 import { LEAD_SOURCE_LABELS, stageBadgeClasses } from "@/lib/labels";
 import { getDefaultPipeline } from "@/lib/pipelines";
 import { needsFollowUp, isRotting, daysInStage, ROTTING_THRESHOLD_DAYS } from "@/lib/deal-hygiene";
@@ -32,9 +33,20 @@ import { formatCurrency, fullName } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 import { orgToday } from "@/lib/documents/dates";
 import { requireSales } from "@/lib/auth/dal";
+import { readSectionLayout } from "@/lib/section-layout";
 import { cn } from "@/lib/utils";
 
 type Scope = "me" | "team";
+
+// The hero banner and stat-tile rows above this stay fixed — they're page
+// chrome, not Card sections, and don't fit the main/sidebar shape
+// SectionBoard reorders. Below that, these are the same seven Cards this
+// page always showed, just now user-reorderable (and movable between
+// columns) the same way the Deal/Company/Contact detail pages already are.
+const DEFAULT_LAYOUT = {
+  main: ["pipelineByStage", "highValueDeals", "goingStale", "dealsBySource"],
+  sidebar: ["topPerformers", "myTasks", "tasksIFollow"],
+};
 
 export default async function DashboardPage({
   searchParams,
@@ -344,6 +356,8 @@ export default async function DashboardPage({
     .sort((a, b) => b.total - a.total || b.count - a.count)
     .slice(0, 5);
 
+  const layout = readSectionLayout(currentUser.sectionLayout, "dashboard", DEFAULT_LAYOUT);
+
   return (
     <div>
       <PageHeader
@@ -534,248 +548,255 @@ export default async function DashboardPage({
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>{defaultPipeline.name} by stage</CardTitle>
-              <Link href="/system/deals" className="text-sm font-medium text-indigo-600 hover:underline">
-                View board
-              </Link>
-            </CardHeader>
-            <CardBody className="space-y-4">
-              {stageBreakdown.every((s) => s.count === 0) ? (
-                <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
-                  {scope === "me" ? "No open deals of yours right now." : "No open deals right now."}
-                </p>
-              ) : (
-                stageBreakdown.map(({ stage, count, value }) => (
-                  <Link
-                    key={stage.id}
-                    href={`/system/deals?pipeline=${defaultPipeline.id}#stage-${stage.id}`}
-                    className="-mx-2 block rounded-md px-2 py-1 transition-colors hover:bg-slate-50 dark:hover:bg-neutral-800"
-                  >
-                    <div className="mb-1 flex items-center justify-between text-sm">
-                      <span className="font-medium text-slate-700 dark:text-slate-300">
-                        {stage.name} <span className="font-normal text-slate-400">({count})</span>
-                      </span>
-                      <span className="text-slate-500 dark:text-slate-400">{formatCurrency(value, currency)}</span>
-                    </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-neutral-800">
-                      <div
-                        className="h-full rounded-full bg-indigo-500"
-                        style={{ width: `${(value / maxStageValue) * 100}%` }}
-                      />
-                    </div>
-                  </Link>
-                ))
-              )}
-            </CardBody>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>High-value open deals</CardTitle>
-              <Link href="/system/deals" className="text-sm font-medium text-indigo-600 hover:underline">
-                View all deals
-              </Link>
-            </CardHeader>
-            <CardBody>
-              {topOpenDeals.length === 0 ? (
-                <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
-                  {scope === "me" ? "You have no open deals yet." : "No open deals yet."}
-                </p>
-              ) : (
-                <ul className="divide-y divide-slate-100 dark:divide-neutral-800">
-                  {topOpenDeals.map((deal) => (
-                    <li key={deal.id}>
-                      <Link
-                        href={`/system/deals/${deal.id}`}
-                        className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-indigo-600"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-slate-800 dark:text-slate-200">
-                            {deal.title}
-                          </p>
-                          <p className="truncate text-xs text-slate-400">
-                            {deal.company?.name ??
-                              (deal.contact ? fullName(deal.contact.firstName, deal.contact.lastName) : "No company")}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-3">
-                          <span className="font-medium text-slate-700 dark:text-slate-300">
-                            {formatCurrency(deal.value.toString(), currency)}
-                          </span>
-                          <Badge className={stageBadgeClasses(deal.pipelineStage)}>
-                            {deal.pipelineStage.name}
-                          </Badge>
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardBody>
-          </Card>
-
-          <Card id="going-stale">
-            <CardHeader>
-              <CardTitle>Deals going stale</CardTitle>
-              <Link href="/system/deals" className="text-sm font-medium text-indigo-600 hover:underline">
-                View board
-              </Link>
-            </CardHeader>
-            <CardBody>
-              {rottingDeals.length === 0 ? (
-                <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
-                  Nothing&apos;s sat in a stage for {ROTTING_THRESHOLD_DAYS}+ days — pipeline&apos;s moving.
-                </p>
-              ) : (
-                <ul className="divide-y divide-slate-100 dark:divide-neutral-800">
-                  {rottingDeals.map((deal) => (
-                    <li key={deal.id}>
-                      <Link
-                        href={`/system/deals/${deal.id}`}
-                        className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-indigo-600"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-slate-800 dark:text-slate-200">
-                            {deal.title}
-                          </p>
-                          <p className="truncate text-xs text-slate-400">
-                            {deal.company?.name ??
-                              (deal.contact ? fullName(deal.contact.firstName, deal.contact.lastName) : "No company")}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-3">
-                          <span className="font-medium text-slate-700 dark:text-slate-300">
-                            {formatCurrency(deal.value.toString(), currency)}
-                          </span>
-                          <Badge className="bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-950 dark:text-rose-300 dark:ring-rose-500/30">
-                            {deal.daysInStage}d in stage
-                          </Badge>
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardBody>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Deals by source</CardTitle>
-            </CardHeader>
-            <CardBody className="space-y-4">
-              {sourceBreakdown.length === 0 ? (
-                <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
-                  No deals yet.
-                </p>
-              ) : (
-                sourceBreakdown.map(({ key, label, count, value }) => (
-                  <div key={key}>
-                    <div className="mb-1 flex items-center justify-between text-sm">
-                      <span className="font-medium text-slate-700 dark:text-slate-300">
-                        {label} <span className="font-normal text-slate-400">({count})</span>
-                      </span>
-                      <span className="text-slate-500 dark:text-slate-400">{formatCurrency(value, currency)}</span>
-                    </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-neutral-800">
-                      <div
-                        className={key === "UNKNOWN" ? "h-full rounded-full bg-slate-300 dark:bg-neutral-600" : "h-full rounded-full bg-indigo-500"}
-                        style={{ width: `${(value / maxSourceValue) * 100}%` }}
-                      />
-                    </div>
-                  </div>
-                ))
-              )}
-            </CardBody>
-          </Card>
-        </div>
-
-        <div className="min-w-0 space-y-6">
-          {scope === "team" && topPerformers.length > 0 && (
+      <SectionBoard
+        pageType="dashboard"
+        initialLayout={layout}
+        sections={{
+          pipelineByStage: (
             <Card>
               <CardHeader>
-                <CardTitle>Top performers this month</CardTitle>
-                <Link href="/system/leaderboard" className="text-sm font-medium text-indigo-600 hover:underline">
-                  Full board
+                <CardTitle>{defaultPipeline.name} by stage</CardTitle>
+                <Link href="/system/deals" className="text-sm font-medium text-indigo-600 hover:underline">
+                  View board
                 </Link>
               </CardHeader>
-              <CardBody className="p-0">
-                <ul className="divide-y divide-slate-100 dark:divide-neutral-800">
-                  {topPerformers.map((entry, index) => {
-                    const rank = index + 1;
-                    return (
-                      <li key={entry.id} className="flex items-center gap-3 px-5 py-3">
-                        <span
-                          className={cn(
-                            "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-                            rank === 1
-                              ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400"
-                              : "bg-slate-100 text-slate-500 dark:bg-neutral-800 dark:text-slate-400",
-                          )}
-                        >
-                          {rank === 1 ? <Trophy className="h-3.5 w-3.5" /> : rank}
+              <CardBody className="space-y-4">
+                {stageBreakdown.every((s) => s.count === 0) ? (
+                  <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                    {scope === "me" ? "No open deals of yours right now." : "No open deals right now."}
+                  </p>
+                ) : (
+                  stageBreakdown.map(({ stage, count, value }) => (
+                    <Link
+                      key={stage.id}
+                      href={`/system/deals?pipeline=${defaultPipeline.id}#stage-${stage.id}`}
+                      className="-mx-2 block rounded-md px-2 py-1 transition-colors hover:bg-slate-50 dark:hover:bg-neutral-800"
+                    >
+                      <div className="mb-1 flex items-center justify-between text-sm">
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                          {stage.name} <span className="font-normal text-slate-400">({count})</span>
                         </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">
-                            {entry.name}
-                          </p>
-                          <p className="text-xs text-slate-400">
-                            {entry.count} {entry.count === 1 ? "deal" : "deals"} won
-                          </p>
-                        </div>
-                        <span className="shrink-0 text-sm font-semibold text-slate-700 dark:text-slate-300">
-                          {formatCurrency(entry.total, currency)}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
+                        <span className="text-slate-500 dark:text-slate-400">{formatCurrency(value, currency)}</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-neutral-800">
+                        <div
+                          className="h-full rounded-full bg-indigo-500"
+                          style={{ width: `${(value / maxStageValue) * 100}%` }}
+                        />
+                      </div>
+                    </Link>
+                  ))
+                )}
               </CardBody>
             </Card>
-          )}
-
-          <Card>
-            <CardHeader>
-              <CardTitle>My Tasks</CardTitle>
-              <Link href="/system/tasks" className="text-sm font-medium text-indigo-600 hover:underline">
-                View all
-              </Link>
-            </CardHeader>
-            <CardBody>
-              <TaskList
-                tasks={myTasks}
-                users={users}
-                showParent
-                hasEmailAccount={hasEmailAccount}
-                hasWhatsAppAccount={hasWhatsAppAccount}
-                emptyMessage="Nothing assigned to you — nice work!"
-                stackActions
-              />
-            </CardBody>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Tasks I Follow</CardTitle>
-            </CardHeader>
-            <CardBody>
-              <TaskList
-                tasks={followedTasks}
-                users={users}
-                showParent
-                hasEmailAccount={hasEmailAccount}
-                hasWhatsAppAccount={hasWhatsAppAccount}
-                emptyMessage="You're not following any open tasks."
-                stackActions
-              />
-            </CardBody>
-          </Card>
-        </div>
-      </div>
+          ),
+          highValueDeals: (
+            <Card>
+              <CardHeader>
+                <CardTitle>High-value open deals</CardTitle>
+                <Link href="/system/deals" className="text-sm font-medium text-indigo-600 hover:underline">
+                  View all deals
+                </Link>
+              </CardHeader>
+              <CardBody>
+                {topOpenDeals.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                    {scope === "me" ? "You have no open deals yet." : "No open deals yet."}
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-slate-100 dark:divide-neutral-800">
+                    {topOpenDeals.map((deal) => (
+                      <li key={deal.id}>
+                        <Link
+                          href={`/system/deals/${deal.id}`}
+                          className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-indigo-600"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-slate-800 dark:text-slate-200">
+                              {deal.title}
+                            </p>
+                            <p className="truncate text-xs text-slate-400">
+                              {deal.company?.name ??
+                                (deal.contact ? fullName(deal.contact.firstName, deal.contact.lastName) : "No company")}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-3">
+                            <span className="font-medium text-slate-700 dark:text-slate-300">
+                              {formatCurrency(deal.value.toString(), currency)}
+                            </span>
+                            <Badge className={stageBadgeClasses(deal.pipelineStage)}>
+                              {deal.pipelineStage.name}
+                            </Badge>
+                          </div>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardBody>
+            </Card>
+          ),
+          goingStale: (
+            <Card id="going-stale">
+              <CardHeader>
+                <CardTitle>Deals going stale</CardTitle>
+                <Link href="/system/deals" className="text-sm font-medium text-indigo-600 hover:underline">
+                  View board
+                </Link>
+              </CardHeader>
+              <CardBody>
+                {rottingDeals.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                    Nothing&apos;s sat in a stage for {ROTTING_THRESHOLD_DAYS}+ days — pipeline&apos;s moving.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-slate-100 dark:divide-neutral-800">
+                    {rottingDeals.map((deal) => (
+                      <li key={deal.id}>
+                        <Link
+                          href={`/system/deals/${deal.id}`}
+                          className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-indigo-600"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-slate-800 dark:text-slate-200">
+                              {deal.title}
+                            </p>
+                            <p className="truncate text-xs text-slate-400">
+                              {deal.company?.name ??
+                                (deal.contact ? fullName(deal.contact.firstName, deal.contact.lastName) : "No company")}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-3">
+                            <span className="font-medium text-slate-700 dark:text-slate-300">
+                              {formatCurrency(deal.value.toString(), currency)}
+                            </span>
+                            <Badge className="bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-950 dark:text-rose-300 dark:ring-rose-500/30">
+                              {deal.daysInStage}d in stage
+                            </Badge>
+                          </div>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardBody>
+            </Card>
+          ),
+          dealsBySource: (
+            <Card>
+              <CardHeader>
+                <CardTitle>Deals by source</CardTitle>
+              </CardHeader>
+              <CardBody className="space-y-4">
+                {sourceBreakdown.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                    No deals yet.
+                  </p>
+                ) : (
+                  sourceBreakdown.map(({ key, label, count, value }) => (
+                    <div key={key}>
+                      <div className="mb-1 flex items-center justify-between text-sm">
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                          {label} <span className="font-normal text-slate-400">({count})</span>
+                        </span>
+                        <span className="text-slate-500 dark:text-slate-400">{formatCurrency(value, currency)}</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-neutral-800">
+                        <div
+                          className={key === "UNKNOWN" ? "h-full rounded-full bg-slate-300 dark:bg-neutral-600" : "h-full rounded-full bg-indigo-500"}
+                          style={{ width: `${(value / maxSourceValue) * 100}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))
+                )}
+              </CardBody>
+            </Card>
+          ),
+          topPerformers:
+            scope === "team" && topPerformers.length > 0 ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Top performers this month</CardTitle>
+                  <Link href="/system/leaderboard" className="text-sm font-medium text-indigo-600 hover:underline">
+                    Full board
+                  </Link>
+                </CardHeader>
+                <CardBody className="p-0">
+                  <ul className="divide-y divide-slate-100 dark:divide-neutral-800">
+                    {topPerformers.map((entry, index) => {
+                      const rank = index + 1;
+                      return (
+                        <li key={entry.id} className="flex items-center gap-3 px-5 py-3">
+                          <span
+                            className={cn(
+                              "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
+                              rank === 1
+                                ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400"
+                                : "bg-slate-100 text-slate-500 dark:bg-neutral-800 dark:text-slate-400",
+                            )}
+                          >
+                            {rank === 1 ? <Trophy className="h-3.5 w-3.5" /> : rank}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">
+                              {entry.name}
+                            </p>
+                            <p className="text-xs text-slate-400">
+                              {entry.count} {entry.count === 1 ? "deal" : "deals"} won
+                            </p>
+                          </div>
+                          <span className="shrink-0 text-sm font-semibold text-slate-700 dark:text-slate-300">
+                            {formatCurrency(entry.total, currency)}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </CardBody>
+              </Card>
+            ) : null,
+          myTasks: (
+            <Card>
+              <CardHeader>
+                <CardTitle>My Tasks</CardTitle>
+                <Link href="/system/tasks" className="text-sm font-medium text-indigo-600 hover:underline">
+                  View all
+                </Link>
+              </CardHeader>
+              <CardBody>
+                <TaskList
+                  tasks={myTasks}
+                  users={users}
+                  showParent
+                  hasEmailAccount={hasEmailAccount}
+                  hasWhatsAppAccount={hasWhatsAppAccount}
+                  emptyMessage="Nothing assigned to you — nice work!"
+                  stackActions
+                />
+              </CardBody>
+            </Card>
+          ),
+          tasksIFollow: (
+            <Card>
+              <CardHeader>
+                <CardTitle>Tasks I Follow</CardTitle>
+              </CardHeader>
+              <CardBody>
+                <TaskList
+                  tasks={followedTasks}
+                  users={users}
+                  showParent
+                  hasEmailAccount={hasEmailAccount}
+                  hasWhatsAppAccount={hasWhatsAppAccount}
+                  emptyMessage="You're not following any open tasks."
+                  stackActions
+                />
+              </CardBody>
+            </Card>
+          ),
+        }}
+      />
     </div>
   );
 }

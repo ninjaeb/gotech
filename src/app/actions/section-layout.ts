@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/dal";
 import type { PageType, SectionLayout } from "@/lib/section-layout";
 
-const PAGE_TYPES: PageType[] = ["deal", "company", "contact"];
+const PAGE_TYPES: PageType[] = ["deal", "company", "contact", "dashboard"];
 
 export async function updateSectionLayout(pageType: PageType, layout: SectionLayout) {
   if (!PAGE_TYPES.includes(pageType)) return;
