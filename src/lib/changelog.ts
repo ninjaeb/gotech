@@ -10,6 +10,16 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.91",
+    date: "2026-12-11",
+    title: "Scanned business cards are now saved onto the contact, not just read for their text",
+    changes: [
+      "Scanning a business card while creating a contact (system CRM or Business Portal) now keeps the photo itself on the contact, not just the name/title/company it read off it — you're prompted for an optional photo of the back right after the front is captured",
+      "Contact and Business Portal contact forms gained a Business card field (front/back) for uploading, replacing, or removing a card photo by hand, same as the existing contact Photo field",
+      "A contact's saved business card photos now show on its detail page, click to zoom",
+    ],
+  },
+  {
     version: "1.90",
     date: "2026-09-23",
     title: "Public business directory: faster, better described for search engines and AI assistants",

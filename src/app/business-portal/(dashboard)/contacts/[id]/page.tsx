@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { BusinessCardPhotos } from "@/components/contacts/business-card-photos";
 
 export default async function PartnerContactDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireCompletePartnerProfile();
@@ -69,6 +70,16 @@ export default async function PartnerContactDetailPage({ params }: { params: Pro
             <div className="sm:col-span-2">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Notes</p>
               <p className="mt-1 whitespace-pre-wrap text-slate-700 dark:text-slate-300">{contact.notes}</p>
+            </div>
+          )}
+          {(contact.businessCardFrontUrl || contact.businessCardBackUrl) && (
+            <div className="sm:col-span-2">
+              <p className="mb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">Business card</p>
+              <BusinessCardPhotos
+                frontUrl={contact.businessCardFrontUrl}
+                backUrl={contact.businessCardBackUrl}
+                name={name}
+              />
             </div>
           )}
         </CardBody>

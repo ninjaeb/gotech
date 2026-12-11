@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireSalesAction } from "@/lib/auth/dal";
-import { ALLOWED_PHOTO_TYPES, MAX_PHOTO_BYTES, photoDataUrl } from "@/lib/photo";
+import { ALLOWED_PHOTO_TYPES, MAX_PHOTO_BYTES, photoDataUrl, resolveImageField } from "@/lib/photo";
 import { isValidPhoneFormat, normalizePhone, PHONE_FORMAT_HINT } from "@/lib/phone";
 import { toTitleCase } from "@/lib/names";
 import { LIFECYCLE_STAGES } from "@/lib/labels";
@@ -45,6 +45,34 @@ async function parseContactPhoto(formData: FormData): Promise<{ photoUrl?: strin
     return { photoUrl: null };
   }
   return {};
+}
+
+// Same {}/null/value convention as parseContactPhoto above, one call per
+// side of the card. The front field doubles as a scanned-card photo (data:
+// URL carried in from ContactQuickImport's draft) or a direct upload/replace
+// on the edit form; same for the back.
+async function parseBusinessCard(formData: FormData): Promise<{
+  businessCardFrontUrl?: string | null;
+  businessCardBackUrl?: string | null;
+}> {
+  const front = await resolveImageField(
+    formData,
+    "Business card (front)",
+    "businessCardFrontPhoto",
+    "businessCardFrontUrl",
+    "removeBusinessCardFront",
+  );
+  const back = await resolveImageField(
+    formData,
+    "Business card (back)",
+    "businessCardBackPhoto",
+    "businessCardBackUrl",
+    "removeBusinessCardBack",
+  );
+  return {
+    ...("value" in front ? { businessCardFrontUrl: front.value } : {}),
+    ...("value" in back ? { businessCardBackUrl: back.value } : {}),
+  };
 }
 
 // React resets uncontrolled fields to their defaultValue once a form action
@@ -116,16 +144,18 @@ export async function createContact(
   await requireSalesAction();
   let data: ReturnType<typeof parseContactForm>;
   let photo: Awaited<ReturnType<typeof parseContactPhoto>>;
+  let businessCard: Awaited<ReturnType<typeof parseBusinessCard>>;
   try {
     data = parseContactForm(formData);
     photo = await parseContactPhoto(formData);
+    businessCard = await parseBusinessCard(formData);
   } catch (error) {
     return {
       error: error instanceof Error ? error.message : "Something went wrong.",
       values: extractContactFormValues(formData),
     };
   }
-  const contact = await db.contact.create({ data: { ...data, ...photo } });
+  const contact = await db.contact.create({ data: { ...data, ...photo, ...businessCard } });
   revalidatePath("/system/contacts");
   revalidatePath("/system");
   if (data.companyId) revalidatePath(`/system/companies/${data.companyId}`);
@@ -140,9 +170,11 @@ export async function updateContact(
   await requireSalesAction();
   let data: ReturnType<typeof parseContactForm>;
   let photo: Awaited<ReturnType<typeof parseContactPhoto>>;
+  let businessCard: Awaited<ReturnType<typeof parseBusinessCard>>;
   try {
     data = parseContactForm(formData);
     photo = await parseContactPhoto(formData);
+    businessCard = await parseBusinessCard(formData);
   } catch (error) {
     return {
       error: error instanceof Error ? error.message : "Something went wrong.",
@@ -153,7 +185,7 @@ export async function updateContact(
     where: { id },
     select: { companyId: true },
   });
-  await db.contact.update({ where: { id }, data: { ...data, ...photo } });
+  await db.contact.update({ where: { id }, data: { ...data, ...photo, ...businessCard } });
   revalidatePath("/system/contacts");
   revalidatePath(`/system/contacts/${id}`);
   if (previous?.companyId) revalidatePath(`/system/companies/${previous.companyId}`);

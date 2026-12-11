@@ -53,6 +53,19 @@ export async function scanBusinessCard(formData: FormData): Promise<ScanCardResu
     return { status: "error", message: "That photo is too large (max 5MB)." };
   }
 
+  // The back is optional and never read for its own text — only the front
+  // goes to the AI call below. Validated the same way as the front so a
+  // bad back photo fails loudly rather than silently not getting saved.
+  const backFile = formData.get("photoBack");
+  if (backFile instanceof File && backFile.size > 0) {
+    if (!backFile.type.startsWith("image/")) {
+      return { status: "error", message: "The back photo doesn't look like an image." };
+    }
+    if (backFile.size > MAX_FILE_SIZE) {
+      return { status: "error", message: "The back photo is too large (max 5MB)." };
+    }
+  }
+
   const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
   const result = await callAi(CardSchema, SYSTEM_PROMPT, [
     { type: "text", text: "This is a photo of a business card. Read it and extract the person's contact details." },
@@ -89,6 +102,10 @@ export async function scanBusinessCard(formData: FormData): Promise<ScanCardResu
       email: parsed.email,
       phone: parsed.phone,
       company,
+      businessCardFrontUrl: `data:${file.type};base64,${base64}`,
+      ...(backFile instanceof File && backFile.size > 0
+        ? { businessCardBackUrl: `data:${backFile.type};base64,${Buffer.from(await backFile.arrayBuffer()).toString("base64")}` }
+        : {}),
     },
   };
 }

@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { requirePartnerAction } from "@/lib/auth/dal";
 import { isValidEmailFormat } from "@/lib/email-format";
 import { isValidPhoneFormat, normalizePhone, PHONE_FORMAT_HINT } from "@/lib/phone";
+import { resolveImageField } from "@/lib/photo";
 
 const contactSchema = z.object({
   firstName: z.string().trim().min(1, "First name is required"),
@@ -107,6 +108,32 @@ async function parseContactForm(formData: FormData, partnerId: string): Promise<
   };
 }
 
+// Same {}/null/value convention as parseContactPhoto in
+// src/app/actions/contacts.ts, one call per side of the card.
+async function parseBusinessCard(formData: FormData): Promise<{
+  businessCardFrontUrl?: string | null;
+  businessCardBackUrl?: string | null;
+}> {
+  const front = await resolveImageField(
+    formData,
+    "Business card (front)",
+    "businessCardFrontPhoto",
+    "businessCardFrontUrl",
+    "removeBusinessCardFront",
+  );
+  const back = await resolveImageField(
+    formData,
+    "Business card (back)",
+    "businessCardBackPhoto",
+    "businessCardBackUrl",
+    "removeBusinessCardBack",
+  );
+  return {
+    ...("value" in front ? { businessCardFrontUrl: front.value } : {}),
+    ...("value" in back ? { businessCardBackUrl: back.value } : {}),
+  };
+}
+
 export async function createPartnerContact(
   _prevState: PartnerContactFormState,
   formData: FormData,
@@ -114,7 +141,18 @@ export async function createPartnerContact(
   const partner = await requirePartnerAction();
   const parsed = await parseContactForm(formData, partner.id);
   if (!parsed.success) return { error: parsed.error, values: extractContactFormValues(formData) };
-  const contact = await db.partnerContact.create({ data: { ...parsed.data, partnerId: partner.id } });
+  let businessCard: Awaited<ReturnType<typeof parseBusinessCard>>;
+  try {
+    businessCard = await parseBusinessCard(formData);
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : "Something went wrong.",
+      values: extractContactFormValues(formData),
+    };
+  }
+  const contact = await db.partnerContact.create({
+    data: { ...parsed.data, ...businessCard, partnerId: partner.id },
+  });
   revalidatePath("/business-portal/contacts");
   redirect(`/business-portal/contacts/${contact.id}`);
 }
@@ -129,7 +167,16 @@ export async function updatePartnerContact(
   if (!existing) return { error: "Contact not found.", values: extractContactFormValues(formData) };
   const parsed = await parseContactForm(formData, partner.id);
   if (!parsed.success) return { error: parsed.error, values: extractContactFormValues(formData) };
-  await db.partnerContact.update({ where: { id }, data: parsed.data });
+  let businessCard: Awaited<ReturnType<typeof parseBusinessCard>>;
+  try {
+    businessCard = await parseBusinessCard(formData);
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : "Something went wrong.",
+      values: extractContactFormValues(formData),
+    };
+  }
+  await db.partnerContact.update({ where: { id }, data: { ...parsed.data, ...businessCard } });
   revalidatePath("/business-portal/contacts");
   revalidatePath(`/business-portal/contacts/${id}`);
   redirect(`/business-portal/contacts/${id}`);

@@ -26,6 +26,7 @@ import { TestimonialRequestButton } from "@/components/testimonials/testimonial-
 import { SectionBoard } from "@/components/layout/section-board";
 import { Linkify } from "@/components/ui/linkify";
 import { ContactAvatarZoom } from "@/components/contacts/contact-avatar-zoom";
+import { BusinessCardPhotos } from "@/components/contacts/business-card-photos";
 import { LifecycleStageSelect } from "@/components/contacts/lifecycle-stage-select";
 import { SendEmailButton } from "@/components/contacts/send-email-button";
 import { SendWhatsAppButton } from "@/components/contacts/send-whatsapp-button";
@@ -230,6 +231,18 @@ export default async function ContactDetailPage({
                     Notes
                   </p>
                   <Linkify text={contact.notes} className="mt-1 text-slate-700 dark:text-slate-300" />
+                </div>
+              )}
+              {(contact.businessCardFrontUrl || contact.businessCardBackUrl) && (
+                <div className="mt-3 text-sm">
+                  <p className="mb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Business card
+                  </p>
+                  <BusinessCardPhotos
+                    frontUrl={contact.businessCardFrontUrl}
+                    backUrl={contact.businessCardBackUrl}
+                    name={contactName}
+                  />
                 </div>
               )}
             </CardBody>

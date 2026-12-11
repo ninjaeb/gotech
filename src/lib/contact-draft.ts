@@ -16,4 +16,12 @@ export type ContactDraft = {
   email: string;
   phone: string;
   company: CompanyOption | null;
+  // The scanned card itself (front/back), as data: URLs — set only when the
+  // draft came from scanBusinessCard/scanPartnerBusinessCard and a photo
+  // was actually captured (never from a vCard import, which has no card
+  // photo to carry). ContactForm/PartnerContactForm pass these straight
+  // through to the create action so the card is saved onto the contact,
+  // not just read for its text and discarded.
+  businessCardFrontUrl?: string;
+  businessCardBackUrl?: string;
 };
