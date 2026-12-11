@@ -208,6 +208,45 @@ export async function changeContactLifecycleStage(
   revalidatePath("/system");
 }
 
+const MAX_TAG_LENGTH = 40;
+
+// Finds an existing Tag by name first — MySQL's default collation on that
+// column is case-insensitive, so this already matches "VIP" against an
+// existing "vip" — and only creates a new row when nothing matches, so the
+// same label always collapses onto one Tag no matter who typed it or in
+// what case.
+export async function addContactTag(
+  contactId: string,
+  rawName: string,
+): Promise<{ error: string } | undefined> {
+  await requireSalesAction();
+  const name = rawName.trim();
+  if (!name) return { error: "Enter a tag name." };
+  if (name.length > MAX_TAG_LENGTH) return { error: `Keep tags under ${MAX_TAG_LENGTH} characters.` };
+
+  // create() can still race another request creating the exact same new
+  // tag name at the same instant — Tag.name is uniquely constrained, so the
+  // loser's insert throws rather than silently duplicating; falling back to
+  // a lookup picks up the winner's row instead of failing the request.
+  const existing = await db.tag.findFirst({ where: { name } });
+  const tag = existing ?? (await db.tag.create({ data: { name } }).catch(() => db.tag.findFirstOrThrow({ where: { name } })));
+  await db.contactTag.upsert({
+    where: { contactId_tagId: { contactId, tagId: tag.id } },
+    create: { contactId, tagId: tag.id },
+    update: {},
+  });
+
+  revalidatePath("/system/contacts");
+  revalidatePath(`/system/contacts/${contactId}`);
+}
+
+export async function removeContactTag(contactId: string, tagId: string): Promise<void> {
+  await requireSalesAction();
+  await db.contactTag.deleteMany({ where: { contactId, tagId } });
+  revalidatePath("/system/contacts");
+  revalidatePath(`/system/contacts/${contactId}`);
+}
+
 export async function linkExistingContact(companyId: string, formData: FormData) {
   await requireSalesAction();
   const contactId = formData.get("contactId");

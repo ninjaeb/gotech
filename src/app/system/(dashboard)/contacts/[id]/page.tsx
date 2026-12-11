@@ -28,6 +28,7 @@ import { Linkify } from "@/components/ui/linkify";
 import { ContactAvatarZoom } from "@/components/contacts/contact-avatar-zoom";
 import { BusinessCardPhotos } from "@/components/contacts/business-card-photos";
 import { LifecycleStageSelect } from "@/components/contacts/lifecycle-stage-select";
+import { TagInput } from "@/components/contacts/tag-input";
 import { SendEmailButton } from "@/components/contacts/send-email-button";
 import { SendWhatsAppButton } from "@/components/contacts/send-whatsapp-button";
 import {
@@ -59,12 +60,13 @@ export default async function ContactDetailPage({
   const { id } = await params;
 
   const currentUser = await requireSales();
-  const [currency, contact, hasEmailAccount, hasWhatsAppAccount, timeLogged, siteOrigin, activeSequences, users] = await Promise.all([
+  const [currency, contact, hasEmailAccount, hasWhatsAppAccount, timeLogged, siteOrigin, activeSequences, users, allTags] = await Promise.all([
     getCurrency(),
     db.contact.findUnique({
       where: { id },
       include: {
         company: true,
+        tags: { include: { tag: true }, orderBy: { tag: { name: "asc" } } },
         deals: { orderBy: { createdAt: "desc" }, include: { pipelineStage: true } },
         tasks: {
           orderBy: [{ completed: "asc" }, { dueDate: "asc" }, { priority: "desc" }],
@@ -92,6 +94,7 @@ export default async function ContactDetailPage({
     getSiteOrigin(),
     getActiveSequences(),
     db.user.findMany({ where: { role: { not: "PARTNER" } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.tag.findMany({ orderBy: { name: "asc" }, select: { name: true } }),
   ]);
 
   if (!contact) notFound();
@@ -205,6 +208,14 @@ export default async function ContactDetailPage({
                   label="Stage"
                   value={<LifecycleStageSelect contactId={contact.id} value={contact.lifecycleStage} />}
                 />
+                <div className="sm:col-span-2">
+                  <p className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">Tags</p>
+                  <TagInput
+                    contactId={contact.id}
+                    tags={contact.tags.map((contactTag) => ({ id: contactTag.tag.id, name: contactTag.tag.name }))}
+                    allTagNames={allTags.map((tag) => tag.name)}
+                  />
+                </div>
                 {contact.email && (
                   <DetailRow
                     label="Newsletters"

@@ -14,6 +14,7 @@ import {
   Receipt,
   Star,
   Trophy,
+  UserPlus,
   Users,
 } from "lucide-react";
 import { db } from "@/lib/db";
@@ -25,11 +26,11 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { AiPipelineDiagnosis } from "@/components/dashboard/ai-pipeline-diagnosis";
 import { SectionBoard } from "@/components/layout/section-board";
-import { LEAD_SOURCE_LABELS, stageBadgeClasses } from "@/lib/labels";
+import { LEAD_SOURCE_LABELS, INDUSTRY_LABELS, stageBadgeClasses } from "@/lib/labels";
 import { getDefaultPipeline } from "@/lib/pipelines";
 import { needsFollowUp, isRotting, daysInStage, ROTTING_THRESHOLD_DAYS } from "@/lib/deal-hygiene";
 import { computeProjectActuals, budgetSeverity, timelineSeverity } from "@/lib/project-budget";
-import { formatCurrency, fullName } from "@/lib/format";
+import { formatCurrency, formatDuration, fullName } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 import { orgToday } from "@/lib/documents/dates";
 import { requireSales } from "@/lib/auth/dal";
@@ -45,7 +46,7 @@ type Scope = "me" | "team";
 // columns) the same way the Deal/Company/Contact detail pages already are.
 const DEFAULT_LAYOUT = {
   main: ["pipelineByStage", "highValueDeals", "goingStale", "dealsBySource"],
-  sidebar: ["topPerformers", "myTasks", "tasksIFollow"],
+  sidebar: ["recentlyAdded", "topPerformers", "myTasks", "tasksIFollow"],
 };
 
 export default async function DashboardPage({
@@ -102,6 +103,8 @@ export default async function DashboardPage({
     companyCount30dAgo,
     contactCount30dAgo,
     dealsWonThisMonth,
+    recentContacts,
+    recentCompanies,
   ] = await Promise.all([
     // "Awaiting response" = issued, still open: not withdrawn, not replaced
     // by a revision, not past its valid-until date. Invoicing/delivery
@@ -221,6 +224,19 @@ export default async function DashboardPage({
     db.deal.findMany({
       where: { pipelineStage: { isWon: true }, ownerId: { not: null }, wonAt: { gte: startOfMonth } },
       select: { value: true, ownerId: true },
+    }),
+    // Freshly captured leads to work, regardless of scope — neither Contact
+    // nor Company has an owner field, so there's no "my" slice of this to
+    // show; see the "Recently added" card below.
+    db.contact.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      select: { id: true, firstName: true, lastName: true, email: true, createdAt: true, company: { select: { name: true } } },
+    }),
+    db.company.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      select: { id: true, name: true, industry: true, createdAt: true, _count: { select: { contacts: true } } },
     }),
   ]);
 
@@ -357,6 +373,30 @@ export default async function DashboardPage({
     .slice(0, 5);
 
   const layout = readSectionLayout(currentUser.sectionLayout, "dashboard", DEFAULT_LAYOUT);
+
+  // Merges the two freshest-first lists back into one, same "most recently
+  // added wins" ordering a sales rep actually wants when scanning for who's
+  // new and still needs a first touch.
+  const recentlyAdded = [
+    ...recentContacts.map((contact) => ({
+      type: "contact" as const,
+      id: contact.id,
+      createdAt: contact.createdAt,
+      title: fullName(contact.firstName, contact.lastName),
+      subtitle: contact.company?.name ?? contact.email ?? "No company",
+    })),
+    ...recentCompanies.map((company) => ({
+      type: "company" as const,
+      id: company.id,
+      createdAt: company.createdAt,
+      title: company.name,
+      subtitle: company.industry
+        ? INDUSTRY_LABELS[company.industry]
+        : `${company._count.contacts} ${company._count.contacts === 1 ? "contact" : "contacts"}`,
+    })),
+  ]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, 8);
 
   return (
     <div>
@@ -552,6 +592,65 @@ export default async function DashboardPage({
         pageType="dashboard"
         initialLayout={layout}
         sections={{
+          recentlyAdded: (
+            <Card>
+              <CardHeader>
+                <CardTitle>Recently added</CardTitle>
+                <div className="flex gap-1">
+                  <Link
+                    href="/system/contacts/new"
+                    aria-label="New contact"
+                    title="New contact"
+                    className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-neutral-800"
+                  >
+                    <UserPlus className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href="/system/companies/new"
+                    aria-label="New company"
+                    title="New company"
+                    className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-neutral-800"
+                  >
+                    <Building2 className="h-4 w-4" />
+                  </Link>
+                </div>
+              </CardHeader>
+              <CardBody className="p-0">
+                {recentlyAdded.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                    Nothing added yet.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-slate-100 dark:divide-neutral-800">
+                    {recentlyAdded.map((entry) => (
+                      <li key={`${entry.type}-${entry.id}`}>
+                        <Link
+                          href={entry.type === "contact" ? `/system/contacts/${entry.id}` : `/system/companies/${entry.id}`}
+                          className="flex items-center gap-3 px-5 py-2.5 text-sm hover:bg-slate-50 dark:hover:bg-neutral-800"
+                        >
+                          <span
+                            className={cn(
+                              "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
+                              entry.type === "contact"
+                                ? "bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-400"
+                                : "bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400",
+                            )}
+                          >
+                            {entry.type === "contact" ? <UserPlus className="h-4 w-4" /> : <Building2 className="h-4 w-4" />}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-medium text-slate-800 dark:text-slate-200">{entry.title}</p>
+                            <p className="truncate text-xs text-slate-400">{entry.subtitle}</p>
+                          </div>
+                          <span className="shrink-0 text-xs text-slate-400">{formatDuration(entry.createdAt)} ago</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardBody>
+            </Card>
+          ),
           pipelineByStage: (
             <Card>
               <CardHeader>
