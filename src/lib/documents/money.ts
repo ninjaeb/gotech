@@ -70,6 +70,16 @@ export function lineTotal(line: { quantity: Numeric; unitPrice: Numeric }): numb
   return fromCents(lineTotalCents(line));
 }
 
+// cents × ratePercent(2dp) / 100, half-up — the same percent math
+// computeTotals uses for tax, factored out for reuse by anything that needs
+// "X% of a money amount" outside a quote/invoice (see
+// src/lib/profit-sharing/allocate.ts and commission.ts).
+export function percentOfCents(cents: number, ratePercent: Numeric): number {
+  const rateHundredths = BigInt(toCents(ratePercent));
+  if (rateHundredths <= BigInt(0)) return 0;
+  return Number(halfUpDiv(BigInt(cents) * rateHundredths, BigInt(10000)));
+}
+
 export function computeTotals(
   lines: LineInput[],
   opts: { discountType: DiscountType; discountValue: Numeric; taxRate: Numeric },

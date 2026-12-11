@@ -15,7 +15,7 @@ export default async function EditDealPage({
 }) {
   await requireSales();
   const { id } = await params;
-  const [currency, deal, companies, contacts, pipelines, users] = await Promise.all([
+  const [currency, deal, companies, contacts, pipelines, users, rateCards] = await Promise.all([
     getCurrency(),
     db.deal.findUnique({ where: { id } }),
     db.company.findMany({ orderBy: { name: "asc" } }),
@@ -25,6 +25,7 @@ export default async function EditDealPage({
     }),
     getPipelinesWithStages(),
     db.user.findMany({ where: { role: { not: "PARTNER" } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.rateCard.findMany({ where: { archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
   if (!deal) notFound();
 
@@ -47,6 +48,7 @@ export default async function EditDealPage({
             contacts={contacts}
             pipelines={pipelines}
             users={users}
+            rateCards={rateCards}
             submitLabel="Save changes"
             currency={currency}
           />

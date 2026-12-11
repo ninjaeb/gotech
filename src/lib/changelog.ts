@@ -10,13 +10,80 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.91",
+    version: "1.98",
     date: "2026-12-11",
     title: "Scanned business cards are now saved onto the contact, not just read for their text",
     changes: [
       "Scanning a business card while creating a contact (system CRM or Business Portal) now keeps the photo itself on the contact, not just the name/title/company it read off it — you're prompted for an optional photo of the back right after the front is captured",
       "Contact and Business Portal contact forms gained a Business card field (front/back) for uploading, replacing, or removing a card photo by hand, same as the existing contact Photo field",
       "A contact's saved business card photos now show on its detail page, click to zoom",
+    ],
+  },
+  {
+    version: "1.97",
+    date: "2026-11-29",
+    title: "Automatic profit sharing and won-deal earnings tracking",
+    changes: [
+      "Marking a deal Won now splits its full value into six layers — freelancer budget, CTO fee, sales commission, warranty buffer, overhead, and net profit — using a rate card and a stepped sales-commission plan (which band applies depends on whether the closer is the owner, a commission-only rep, or salaried), and re-splits automatically on every later edit until one of its payables actually moves",
+      "New Settings → Profit sharing area (admin-only) for managing rate cards, commission plans (stepped bands per sales-commission model), a freelancer directory, and which user collects the CTO fee",
+      "Deals now have an optional rate card picker; a project's own page shows its profit split and lets admins record a freelancer's deposit/midpoint/balance payment and mark fees paid, held, or void",
+      "New Payables (who's owed what, across every project) and Profit (net profit and payables by payee, year to date) pages for admins",
+    ],
+  },
+  {
+    version: "1.96",
+    date: "2026-10-22",
+    title: "Business card scan: explicit camera and gallery buttons",
+    changes: [
+      "\"Scan a business card\" on the New contact page is now two buttons — \"Take a photo\" (opens the camera directly) and \"Choose a photo\" (opens the photo gallery/file picker) — instead of one button that left it up to the device's own chooser to offer both",
+    ],
+  },
+  {
+    version: "1.95",
+    date: "2026-10-14",
+    title: "Business card scan: pick from gallery or upload, not just camera",
+    changes: [
+      "\"Scan a business card\" on the New contact page (both the system CRM and the partner portal) used to jump straight to the device camera on mobile — it now opens the normal file picker instead, which lets you take a new photo, pick an existing one from your gallery, or upload a file, same as any other file input",
+    ],
+  },
+  {
+    version: "1.94",
+    date: "2026-09-30",
+    title: "Daily WhatsApp task digest is now its own opt-in",
+    changes: [
+      "Setting a WhatsApp number in Settings → Team used to be enough to start receiving the daily task-reminder digest; it now also needs its own \"Notify me of the daily task digest\" checkbox, off by default, so a phone number set for @mention or task-assignment pings doesn't silently sign someone up for a recurring daily message too",
+      "Existing users keep getting @mention, task-assignment, and task-status pings exactly as before — only the daily digest itself needs the new checkbox now",
+    ],
+  },
+  {
+    version: "1.93",
+    date: "2026-09-26",
+    title: "Directory: 75 new business categories",
+    changes: [
+      "The directory's business category list grows from 85 to 160 — healthcare specialties (clinics, pharmacies, physiotherapy, aesthetics), legal and compliance (company secretarial, tax agents, trademarks), finance (insurance brokers, Islamic finance, fintech, wealth management), specific construction trades (renovation, roofing, waterproofing, welding), manufacturing types, retail and F&B formats, hospitality, automotive services, agriculture, education types, newer technology fields (AI, blockchain, IoT, game development), and more personal and professional services",
+      "Each new category gets its own real page (title, description, structured data), a Chinese and Malay translation, and joins the home page's category links, the search filter, and the partner listing editor's category picker the same way the original 85 do — nothing about how categories work changed, only how many there are",
+    ],
+  },
+  {
+    version: "1.92",
+    date: "2026-09-25",
+    title: "Directory: real pages for every state and region",
+    changes: [
+      "Every state/region at least one published business is in now has its own real page — /en/business/location/<state> (and its Chinese/Malay versions) — with its own title, description, and a link back from the home page's new \"Browse by location\" section",
+      "A listing's own state now links to that new page instead of a search-results view of the home page filtered by a URL parameter, which had no title, description, or listing of its own and was never included in the sitemap",
+      "Each location page shows every other state with a published business below its results, and sitemap.xml/llms.txt list every one alongside the existing categories and businesses",
+    ],
+  },
+  {
+    version: "1.91",
+    date: "2026-09-25",
+    title: "Directory: better internal linking and cleaner search/structured data",
+    changes: [
+      "Every listing and category page now shows a visible breadcrumb trail back to the directory home (and the listing's category, for a listing page) — previously that path back only existed as invisible schema.org structured data, never as an actual link a visitor or a crawler could follow",
+      "A listing page now shows a handful of other businesses in the same category near the bottom of the page — before this, landing on one listing directly had no path to any other except going all the way back through search",
+      "Every category page now lists every other category with a published business below its own results, so a category page is reachable from another one directly instead of only from the home page's own category grid",
+      "sitemap.xml now tells Google about each listing's logo image (so it can surface in Google Images too) and gives every category page a last-modified date — previously only listings had one",
+      "A listing's structured data no longer states a service's price as free text like \"RM 25/day\" — schema.org's price field expects a plain number, and a value it can't parse as one made that part of the markup invalid; the price is still shown normally on the page itself",
     ],
   },
   {

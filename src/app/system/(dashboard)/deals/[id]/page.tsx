@@ -236,6 +236,13 @@ export default async function DealDetailPage({
                   href={`/system/projects/${deal.project.id}`}
                 />
               )}
+              {deal.project && currentUser.role === "ADMIN" && (
+                <DetailRow
+                  label="Profit breakdown"
+                  value="View breakdown →"
+                  href={`/system/projects/${deal.project.id}`}
+                />
+              )}
               {deal.notes && (
                 <div className="sm:col-span-2">
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400">

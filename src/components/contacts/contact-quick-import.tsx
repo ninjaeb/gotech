@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, Check, FileUp, RotateCcw } from "lucide-react";
+import { Camera, Check, FileUp, Image as ImageIcon, RotateCcw } from "lucide-react";
 import { compressImage } from "@/lib/image-compression";
 import { buttonClasses } from "@/components/ui/button";
 import type { ContactDraft } from "@/lib/contact-draft";
@@ -28,8 +28,10 @@ export function ContactQuickImport({
   scanAction: (formData: FormData) => Promise<ScanCardResult>;
   importAction: (formData: FormData) => Promise<ImportVCardResult>;
 }) {
-  const frontInputRef = useRef<HTMLInputElement>(null);
-  const backInputRef = useRef<HTMLInputElement>(null);
+  const frontCameraInputRef = useRef<HTMLInputElement>(null);
+  const frontGalleryInputRef = useRef<HTMLInputElement>(null);
+  const backCameraInputRef = useRef<HTMLInputElement>(null);
+  const backGalleryInputRef = useRef<HTMLInputElement>(null);
   const vcardInputRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>({ name: "idle" });
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +57,9 @@ export function ContactQuickImport({
     onImported(result.data);
   }
 
+  // Shared by both front inputs below — they only differ in whether the
+  // input forces the camera open (see `capture` on the input itself), not
+  // in what happens once a file comes back.
   async function handleFront(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -72,6 +77,7 @@ export function ContactQuickImport({
     setStep({ name: "awaiting-back", front: compressed, frontPreviewUrl: URL.createObjectURL(compressed) });
   }
 
+  // Shared by both back inputs, same reasoning as handleFront above.
   async function handleBack(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -101,12 +107,19 @@ export function ContactQuickImport({
   }
 
   const busy = step.name === "scanning" || step.name === "vcard";
+  const frontDisabled = busy || step.name === "awaiting-back";
 
   return (
     <div>
       <div className="flex flex-wrap gap-2">
+        {/* Two separate inputs rather than one relying on the device's
+        native chooser to offer both — `capture` here forces the camera
+        open directly (a plain tap-to-scan path); the gallery input below
+        has no `capture`, so it goes straight to the photo library/file
+        picker instead of also showing a camera option a user who already
+        tapped "Choose a photo" doesn't want. */}
         <input
-          ref={frontInputRef}
+          ref={frontCameraInputRef}
           type="file"
           accept="image/*"
           capture="environment"
@@ -115,12 +128,29 @@ export function ContactQuickImport({
         />
         <button
           type="button"
-          onClick={() => frontInputRef.current?.click()}
-          disabled={busy || step.name === "awaiting-back"}
+          onClick={() => frontCameraInputRef.current?.click()}
+          disabled={frontDisabled}
           className={buttonClasses("secondary", "sm")}
         >
           <Camera className="h-4 w-4" />
-          {step.name === "scanning" ? "Reading card…" : "Scan a business card"}
+          Take a photo
+        </button>
+
+        <input
+          ref={frontGalleryInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleFront}
+          className="hidden"
+        />
+        <button
+          type="button"
+          onClick={() => frontGalleryInputRef.current?.click()}
+          disabled={frontDisabled}
+          className={buttonClasses("secondary", "sm")}
+        >
+          <ImageIcon className="h-4 w-4" />
+          Choose a photo
         </button>
 
         <input
@@ -133,13 +163,17 @@ export function ContactQuickImport({
         <button
           type="button"
           onClick={() => vcardInputRef.current?.click()}
-          disabled={busy || step.name === "awaiting-back"}
+          disabled={frontDisabled}
           className={buttonClasses("secondary", "sm")}
         >
           <FileUp className="h-4 w-4" />
           {step.name === "vcard" ? "Reading file…" : "Import a vCard (.vcf)"}
         </button>
       </div>
+
+      {step.name === "scanning" && (
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Reading card…</p>
+      )}
 
       {step.name === "awaiting-back" && (
         <div className="mt-3 flex items-center gap-3 rounded-md border border-slate-200 p-3 dark:border-neutral-800">
@@ -153,16 +187,27 @@ export function ContactQuickImport({
             <p className="text-sm text-slate-700 dark:text-slate-300">Front captured. Add a photo of the back?</p>
             <div className="flex flex-wrap gap-2">
               <input
-                ref={backInputRef}
+                ref={backCameraInputRef}
                 type="file"
                 accept="image/*"
                 capture="environment"
                 onChange={handleBack}
                 className="hidden"
               />
-              <button type="button" onClick={() => backInputRef.current?.click()} className={buttonClasses("secondary", "sm")}>
+              <button type="button" onClick={() => backCameraInputRef.current?.click()} className={buttonClasses("secondary", "sm")}>
                 <Camera className="h-4 w-4" />
-                Add back photo
+                Take a photo
+              </button>
+              <input
+                ref={backGalleryInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleBack}
+                className="hidden"
+              />
+              <button type="button" onClick={() => backGalleryInputRef.current?.click()} className={buttonClasses("secondary", "sm")}>
+                <ImageIcon className="h-4 w-4" />
+                Choose a photo
               </button>
               <button type="button" onClick={() => runScan(step.front, null)} className={buttonClasses("secondary", "sm")}>
                 <Check className="h-4 w-4" />

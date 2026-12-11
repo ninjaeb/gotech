@@ -54,6 +54,42 @@ enum Role {
   PARTNER
 }
 
+// How a deal's closer earns sales commission on a won deal — see
+// computeSteppedCommissionCents in src/lib/profit-sharing/commission.ts and
+// the CommissionPlan/CommissionBand models below. Set per-User; falls back
+// to Settings.profitSharingDefaultSalesModel when a deal's owner has none.
+enum SalesCommissionModel {
+  OWNER_FLAT
+  COMMISSION_ONLY
+  SALARIED
+}
+
+// Which bucket of a Won deal's profit split a Payable represents — see the
+// Payable model below. FREELANCER rows carry a freelancerId instead of a
+// payeeId; the rest carry a payeeId (CTO_FEE, SALES_COMMISSION) or no payee
+// at all (WARRANTY, OVERHEAD — held buffers, not owed to anyone yet).
+enum PayableLayer {
+  FREELANCER
+  CTO_FEE
+  SALES_COMMISSION
+  WARRANTY
+  OVERHEAD
+}
+
+enum PayableStatus {
+  PENDING
+  DUE
+  HELD
+  PAID
+  VOID
+}
+
+enum FreelancerStageKind {
+  DEPOSIT
+  MIDPOINT
+  BALANCE
+}
+
 // Meta's per-message delivery lifecycle, reported via the webhook's
 // `statuses` events (see src/app/api/whatsapp/webhook/route.ts) and matched
 // back to the Activity that logged the send via externalId "whatsapp:<wamid>".
@@ -108,23 +144,38 @@ model User {
   // hours as unrated instead of guessing a cost.
   hourlyRate Decimal? @db.Decimal(10, 2)
 
+  // Which sales-commission model applies when this user closes a deal (see
+  // SalesCommissionModel above and src/lib/profit-sharing/). Set by an admin
+  // from Settings → Team; null falls back to
+  // Settings.profitSharingDefaultSalesModel at allocation time.
+  salesCommissionModel SalesCommissionModel?
+
   // Set by an admin from Settings → Team — this user's opt-in number for
-  // two internal WhatsApp notifications: the daily task reminder (see
-  // scripts/send-task-digests-whatsapp.ts) and being @mentioned (see
-  // notifyMentionsViaWhatsApp in src/lib/whatsapp.ts). Not used for
-  // anything else; the WhatsApp *Business* number staff message clients
-  // from is a separate, shared WhatsAppAccount, unrelated to this.
+  // internal WhatsApp notifications: being @mentioned (see
+  // notifyMentionsViaWhatsApp in src/lib/whatsapp.ts), task assignment, and
+  // task status changes send as soon as this is set, no further opt-in
+  // needed. The daily task reminder (see runTaskReminders in
+  // src/lib/task-reminder.ts) additionally needs notifyTaskReminder below —
+  // it's a recurring proactive send rather than a ping about something that
+  // just happened, so it doesn't ride along on the phone number alone. Not
+  // used for anything else; the WhatsApp *Business* number staff message
+  // clients from is a separate, shared WhatsAppAccount, unrelated to this.
   phone                        String?
   lastTaskDigestWhatsAppSentAt DateTime?
 
+  // Opt-in for the daily WhatsApp task-reminder digest specifically —
+  // defaults off so setting a phone number for @mention/assignment/status
+  // pings above doesn't also silently sign someone up for a recurring daily
+  // message. No-ops without a phone number set too. Set by an admin from
+  // Settings → Team, same as phone.
+  notifyTaskReminder Boolean @default(false)
+
   // Two more opt-in WhatsApp pings, kept as their own booleans rather than
-  // folded into the phone-presence gate above: the four notifications above
-  // are each about something specifically involving this one user (you were
-  // mentioned, assigned, etc.), while a new inbound WhatsApp message or a
-  // new lead has no single "assignee" to narrow the ping to — every admin
-  // could plausibly want one, and, for a busy shared inbox especially, just
-  // as plausibly not. Set by an admin from Settings → Team, same as phone;
-  // both no-op without a phone number set too.
+  // folded into the phone-presence gate above: a new inbound WhatsApp
+  // message or a new lead has no single "assignee" to narrow the ping to —
+  // every admin could plausibly want one, and, for a busy shared inbox
+  // especially, just as plausibly not. Set by an admin from Settings →
+  // Team, same as phone; both no-op without a phone number set too.
   notifyNewWhatsAppMessage Boolean @default(false)
   notifyNewLead            Boolean @default(false)
 
@@ -178,6 +229,8 @@ model User {
   referralClicks                         ReferralClick[]
   referralCommissions                    ReferralCommission[]
   referralWithdrawals                    ReferralWithdrawal[]
+  profitSharingPayables                  Payable[]
+  profitSharingCtoFor                    Settings[]              @relation("ProfitSharingCtoUser")
   timeEntries                            TimeEntry[]
   sequenceEnrollments                    SequenceEnrollment[]
   assignedTasks                          TaskAssignee[]
@@ -384,6 +437,15 @@ model Settings {
   // Settings → Directory's "Listing approval" control — see
   // DirectoryApprovalMode above for what each value means.
   directoryApprovalMode DirectoryApprovalMode @default(EVERY_SUBMISSION)
+
+  // Profit sharing (Settings → Profit sharing). profitSharingCtoUser is who
+  // every won deal's CTO_FEE Payable is owed to — there's no Role.CTO, one
+  // admin-designated user is enough. profitSharingDefaultSalesModel is the
+  // fallback SalesCommissionModel used when a deal's owner has none of
+  // their own set. See src/lib/profit-sharing/sync.ts.
+  profitSharingCtoUser           User?                @relation("ProfitSharingCtoUser", fields: [profitSharingCtoUserId], references: [id], onDelete: SetNull)
+  profitSharingCtoUserId         String?
+  profitSharingDefaultSalesModel SalesCommissionModel @default(COMMISSION_ONLY)
 
   // Settings → Billing. Issuer identity, tax and payment instructions are
   // SNAPSHOTTED onto a quote/invoice at issue (see issueQuote in
@@ -759,6 +821,71 @@ model PipelineStage {
   @@index([pipelineId])
 }
 
+// A reusable profit-split template, picked on a Deal (see Deal.rateCardId)
+// and snapshotted onto a ProjectAllocation the moment that deal is Won.
+// Never mutated once a Project references it via ProjectAllocation —
+// editing one in Settings → Profit sharing archives this row and creates a
+// fresh one (see src/app/actions/rate-cards.ts), so an already-Won deal's
+// split can never drift out from under it later. The four percentages below
+// are straight-% layers of Deal.value; sales commission instead comes from
+// a CommissionPlan/CommissionBand (it depends on who closed the deal, not
+// the project type); net profit is always the remainder — see
+// src/lib/profit-sharing/allocate.ts.
+model RateCard {
+  id         String    @id @default(cuid())
+  name       String
+  isDefault  Boolean   @default(false)
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  freelancerPercent Decimal @db.Decimal(5, 2)
+  ctoFeePercent     Decimal @db.Decimal(5, 2)
+  warrantyPercent   Decimal @db.Decimal(5, 2)
+  overheadPercent   Decimal @db.Decimal(5, 2)
+  // CTO_FEE Payable.dueDate = the deal's wonAt plus this many days.
+  ctoFeeDueDays     Int     @default(30)
+
+  deals       Deal[]
+  allocations ProjectAllocation[]
+
+  @@index([isDefault, archivedAt])
+}
+
+// One active plan per SalesCommissionModel at a time (enforced in
+// src/app/actions/commission-plans.ts — MySQL has no partial unique index
+// to express "unique where archivedAt IS NULL" at the DB level). Same
+// archive-and-recreate versioning as RateCard, for the same reason.
+model CommissionPlan {
+  id         String               @id @default(cuid())
+  model      SalesCommissionModel
+  archivedAt DateTime?
+  createdAt  DateTime             @default(now())
+
+  bands       CommissionBand[]
+  allocations ProjectAllocation[]
+
+  @@index([model, archivedAt])
+}
+
+// A progressive-bracket band: rate% applies only to the slice of a deal's
+// value that falls within [minAmount, maxAmount) — see
+// computeSteppedCommissionCents in src/lib/profit-sharing/commission.ts. A
+// flat-rate plan (OWNER_FLAT) is just one band, minAmount 0, maxAmount null.
+// maxAmount null is only valid on the last band of a plan (sortOrder
+// highest) — enforced when a plan's bands are saved, not here.
+model CommissionBand {
+  id        String   @id @default(cuid())
+  sortOrder Int
+  minAmount Decimal  @db.Decimal(12, 2)
+  maxAmount Decimal? @db.Decimal(12, 2)
+  rate      Decimal  @db.Decimal(5, 2)
+
+  plan   CommissionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  planId String
+
+  @@index([planId, sortOrder])
+}
+
 model Deal {
   id                String      @id @default(cuid())
   title             String
@@ -802,6 +929,15 @@ model Deal {
   referredBy   User?   @relation("DealReferredBy", fields: [referredById], references: [id], onDelete: SetNull)
   referredById String?
 
+  // Which profit-split percentages apply once this deal is Won (see
+  // src/lib/profit-sharing/sync.ts). Nullable and set while the deal is
+  // still being worked, not only at Won time, so Sales can pick it early;
+  // falls back to RateCard.isDefault if still unset at Won. Deliberately on
+  // Deal, not Project — Project doesn't exist until Won, by which point
+  // it's too late to have asked.
+  rateCard   RateCard? @relation(fields: [rateCardId], references: [id], onDelete: SetNull)
+  rateCardId String?
+
   tasks                TaskDeal[]
   activities           Activity[]
   quotes               Quote[]
@@ -817,6 +953,7 @@ model Deal {
   @@index([pipelineStageId])
   @@index([ownerId])
   @@index([referredById])
+  @@index([rateCardId])
 }
 
 // An external link related to a deal — a proposal doc, a presentation deck,
@@ -861,6 +998,105 @@ model Project {
   activities           Activity[]
   invoices             Invoice[]
   mentionNotifications WhatsAppMentionNotification[]
+  allocation           ProjectAllocation?
+  payables             Payable[]
+}
+
+// A lightweight, non-login directory entry for someone paid per-project on
+// a fixed price — explicitly not a User: no CRM access, just someone a
+// Payable can be owed to. Bank/payout details live here since only an admin
+// ever needs them (see src/app/actions/freelancers.ts, admin-only like
+// Settings → Team).
+model Freelancer {
+  id              String    @id @default(cuid())
+  name            String
+  email           String?
+  phone           String?
+  skillTags       String?   // free-text, comma-separated
+  payoutMethod    String?   // "Bank transfer", "PayPal", ...
+  bankName        String?
+  bankAccountNo   String?
+  bankAccountName String?
+  notes           String?   @db.Text
+  archivedAt      DateTime? // soft-disable; Payable rows FK here, so no hard delete
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  payables Payable[]
+
+  @@index([archivedAt])
+}
+
+// One row per Project, created (or replaced in place) the moment its deal
+// is first Won and re-synced on every subsequent save — see
+// syncProjectAllocationForDeal in src/lib/profit-sharing/sync.ts. Every
+// money field here is a SNAPSHOT (the deal's value, the rate card's
+// percentages, and the resulting amounts) taken at calc time, so a later
+// edit to the RateCard or CommissionPlan it used never changes an
+// already-Won deal's numbers. Net profit has no payee and is never "paid"
+// as such, so it lives here rather than as a Payable row.
+model ProjectAllocation {
+  id                    String   @id @default(cuid())
+  allocatedDealValue    Decimal  @db.Decimal(12, 2)
+  freelancerBudget      Decimal  @db.Decimal(12, 2) // the budgeted bucket, NOT the sum of actual FREELANCER payables
+  ctoFeeAmount          Decimal  @db.Decimal(12, 2)
+  salesCommissionAmount Decimal  @db.Decimal(12, 2)
+  warrantyAmount        Decimal  @db.Decimal(12, 2)
+  overheadAmount        Decimal  @db.Decimal(12, 2)
+  netProfitAmount       Decimal  @db.Decimal(12, 2)
+  allocatedAt           DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String  @unique
+
+  rateCard   RateCard @relation(fields: [rateCardId], references: [id])
+  rateCardId String
+
+  // Null when the deal had no owner to resolve a sales-commission model
+  // from — salesCommissionAmount is then 0 and was folded into net profit.
+  commissionPlan   CommissionPlan? @relation(fields: [commissionPlanId], references: [id])
+  commissionPlanId String?
+}
+
+// The shared profit-sharing payables ledger. CTO fee, sales commission,
+// warranty/overhead buffers, and freelancer stage payments all live here
+// with a `layer` discriminator, so "who do I pay today" (Settings →
+// Profit sharing's payables queue) is one query across every layer instead
+// of a UNION of several tables. See PayableLayer/PayableStatus above and
+// src/app/actions/payables.ts.
+model Payable {
+  id              String              @id @default(cuid())
+  layer           PayableLayer
+  status          PayableStatus       @default(PENDING)
+  label           String // "CTO fee", "Sales commission", "Warranty buffer", "Deposit", ...
+  amount          Decimal             @db.Decimal(12, 2)
+  dueDate         DateTime?
+  paidAt          DateTime?
+  paidAmount      Decimal?            @db.Decimal(12, 2)
+  payoutReference String? // bank ref / cheque no — free text
+  note            String?             @db.Text
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  // Meaningful only when layer == FREELANCER.
+  freelancer      Freelancer?          @relation(fields: [freelancerId], references: [id], onDelete: SetNull)
+  freelancerId    String?
+  freelancerStage FreelancerStageKind?
+
+  // Meaningful for CTO_FEE (the designated CTO) and SALES_COMMISSION (the
+  // deal's closer). WARRANTY/OVERHEAD carry no payee — they're held
+  // buffers, not owed to anyone yet.
+  payee   User?   @relation(fields: [payeeId], references: [id], onDelete: SetNull)
+  payeeId String?
+
+  @@index([projectId])
+  @@index([status, dueDate])
+  @@index([payeeId])
+  @@index([freelancerId])
 }
 
 model Task {
