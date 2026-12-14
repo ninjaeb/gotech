@@ -62,6 +62,7 @@ export type ParsedVCard = {
   // so these describe the company, not the person.
   companyPhone: string;
   companyAddress: string;
+  notes: string;
 };
 
 // RFC 6350 §3.2: a line that starts with a space or tab is a continuation
@@ -121,6 +122,7 @@ export function parseVCards(text: string): ParsedVCard[] {
     phone: string;
     companyPhone: string;
     companyAddress: string;
+    notes: string;
   } | null = null;
 
   for (const rawLine of unfoldLines(text)) {
@@ -138,6 +140,7 @@ export function parseVCards(text: string): ParsedVCard[] {
         phone: "",
         companyPhone: "",
         companyAddress: "",
+        notes: "",
       };
       continue;
     }
@@ -157,6 +160,7 @@ export function parseVCards(text: string): ParsedVCard[] {
           phone: current.phone,
           companyPhone: current.companyPhone,
           companyAddress: current.companyAddress,
+          notes: current.notes,
         });
       }
       current = null;
@@ -206,6 +210,9 @@ export function parseVCards(text: string): ParsedVCard[] {
             .filter(Boolean)
             .join(", ");
         }
+        break;
+      case "NOTE":
+        if (!current.notes) current.notes = parsed.value.trim();
         break;
     }
   }

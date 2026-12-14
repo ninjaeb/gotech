@@ -10,6 +10,16 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.101",
+    date: "2026-12-14",
+    title: "Add a contact from a digital business card link or QR code",
+    changes: [
+      "The quick-import bar on New Contact (system CRM and Business Portal) can now also pull in a contact from a digital business card: paste a link to it, or scan a QR code with your camera (or choose a photo of one) — works whether the QR code holds the contact directly (vCard or MECARD) or a link to a hosted profile page",
+      "A link to a hosted profile page is read with AI, the same way a business card photo is, to pull out the name, title, company, email, phone, and a short note on their role or services — reviewable and editable before saving",
+      "QR scanning needs browser support for reading barcodes from a photo (Chrome, Edge, and Safari 17+) — the button only shows up where that's available; pasting a link always works",
+    ],
+  },
+  {
     version: "1.100",
     date: "2026-12-11",
     title: "The main Dashboard can now be rearranged",

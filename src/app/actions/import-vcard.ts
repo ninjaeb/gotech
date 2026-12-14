@@ -47,6 +47,7 @@ export async function importVCard(formData: FormData): Promise<ImportVCardResult
       email: card.email,
       phone: card.phone,
       company,
+      ...(card.notes ? { notes: card.notes } : {}),
     },
   };
 }

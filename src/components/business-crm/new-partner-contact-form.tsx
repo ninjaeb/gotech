@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createPartnerContact } from "@/app/actions/partner-contacts";
 import { scanPartnerBusinessCard } from "@/app/actions/scan-partner-business-card";
 import { importPartnerVCard } from "@/app/actions/import-partner-vcard";
+import { importPartnerDigitalCard } from "@/app/actions/import-partner-digital-card";
 import { PartnerContactForm } from "@/components/business-crm/partner-contact-form";
 import { ContactQuickImport } from "@/components/contacts/contact-quick-import";
 import type { ContactDraft } from "@/lib/contact-draft";
@@ -36,6 +37,7 @@ export function NewPartnerContactForm({
         <ContactQuickImport
           scanAction={scanPartnerBusinessCard}
           importAction={importPartnerVCard}
+          digitalCardAction={importPartnerDigitalCard}
           onImported={(next) => {
             setDraft(next);
             setVersion((v) => v + 1);
@@ -45,7 +47,8 @@ export function NewPartnerContactForm({
           }}
         />
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          Fills in the fields below from a business card photo or a shared contact file — review before saving.
+          Fills in the fields below from a business card photo, a digital card link or QR code, or a shared contact file —
+          review before saving.
         </p>
       </div>
       <PartnerContactForm
