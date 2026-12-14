@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Cropper, { type Area, type Point } from "react-easy-crop";
 import { X } from "lucide-react";
 import { cropImage } from "@/lib/crop-image";
-import type { DetectedBounds } from "@/lib/detect-card-bounds";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/field";
 
@@ -27,23 +26,21 @@ const OUTPUT_WIDTH = 1400;
 const OUTPUT_QUALITY = 0.85;
 
 // Shown right after a photo is picked for a business card Front/Back field
-// (see BusinessCardPhotoField in contact-form.tsx / partner-contact-form.tsx).
-// `initialArea` — from detectCardBounds — pre-positions the crop box onto
-// wherever the card looks like it is in the photo, so most photos need no
-// adjustment at all; it's still just the starting point, since the user
-// can drag/zoom from there to fix a wrong guess. Cancelling leaves the
-// field untouched; Apply hands back the finished JPEG as a data: URL, the
-// same shape a carried-forward business card photo already rides in.
+// (see BusinessCardPhotoField in contact-form.tsx / partner-contact-form.tsx)
+// — unlike the auto-detected card-flipping done for the dedicated "scan a
+// business card" flow, this lets the user drag/zoom the actual photo to
+// line the crop box up with the real card edges, and see exactly what will
+// be kept before committing to it. Cancelling leaves the field untouched;
+// Apply hands back the finished JPEG as a data: URL, the same shape a
+// carried-forward business card photo already rides in.
 export function BusinessCardCropDialog({
   imageUrl,
   aspect,
-  initialArea,
   onCancel,
   onApply,
 }: {
   imageUrl: string;
   aspect: number;
-  initialArea?: DetectedBounds | null;
   onCancel: () => void;
   onApply: (dataUrl: string) => void;
 }) {
@@ -102,9 +99,7 @@ export function BusinessCardCropDialog({
         </div>
 
         <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-          {initialArea
-            ? "We've lined the box up with the card — drag or zoom to adjust if it's not quite right."
-            : "Drag and zoom so the box covers just the card, then apply."}
+          Drag and zoom so the box covers just the card, then apply.
         </p>
 
         <div className="relative h-72 w-full overflow-hidden rounded-md bg-slate-900 sm:h-80">
@@ -116,7 +111,6 @@ export function BusinessCardCropDialog({
             aspect={aspect}
             cropShape="rect"
             showGrid
-            initialCroppedAreaPercentages={initialArea ?? undefined}
             onCropChange={setCrop}
             onZoomChange={setZoom}
             onRotationChange={setRotation}
