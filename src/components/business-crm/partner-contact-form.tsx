@@ -116,7 +116,7 @@ function BusinessCardPhotoField({
             className={buttonClasses("secondary", "sm")}
           >
             <Camera className="h-4 w-4" />
-            Take a photo or choose one
+            Take photo
             <ChevronDown className="h-3.5 w-3.5" />
           </button>
           {menuOpen && (
