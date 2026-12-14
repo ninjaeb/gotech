@@ -8,7 +8,7 @@ import type { ContactDraft } from "@/lib/contact-draft";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { FieldGroup, Input, Select, Textarea } from "@/components/ui/field";
 import { Combobox } from "@/components/ui/combobox";
-import { compressImage, formatBytes } from "@/lib/image-compression";
+import { compressImage, cropAndCompressBusinessCard, formatBytes } from "@/lib/image-compression";
 import { LIFECYCLE_STAGES, LIFECYCLE_STAGE_LABELS } from "@/lib/labels";
 import { PHONE_FORMAT_HINT } from "@/lib/phone";
 
@@ -72,17 +72,18 @@ function BusinessCardPhotoField({
     if (!file) return;
 
     setRemoved(false);
-    setStatus(null);
     let picked = file;
-    if (file.type.startsWith("image/") && file.size > COMPRESS_ABOVE_BYTES) {
-      setStatus("Compressing…");
-      const compressed = await compressImage(file);
-      if (compressed !== file) {
-        picked = compressed;
-        setStatus(`Compressed from ${formatBytes(file.size)} to ${formatBytes(compressed.size)}.`);
+    if (file.type.startsWith("image/")) {
+      setStatus("Cropping…");
+      const processed = await cropAndCompressBusinessCard(file);
+      if (processed !== file) {
+        picked = processed;
+        setStatus(`Cropped and optimized — ${formatBytes(file.size)} to ${formatBytes(processed.size)}.`);
       } else {
         setStatus(null);
       }
+    } else {
+      setStatus(null);
     }
 
     const transfer = new DataTransfer();

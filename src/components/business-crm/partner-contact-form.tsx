@@ -8,14 +8,10 @@ import type { ContactDraft } from "@/lib/contact-draft";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { FieldGroup, Input, Textarea } from "@/components/ui/field";
 import { Combobox } from "@/components/ui/combobox";
-import { compressImage, formatBytes } from "@/lib/image-compression";
+import { cropAndCompressBusinessCard, formatBytes } from "@/lib/image-compression";
 import { PHONE_FORMAT_HINT } from "@/lib/phone";
 
 type CompanyOption = { id: string; name: string };
-
-// Below this, compressing wouldn't meaningfully shrink the file — not worth
-// the (small but non-zero) delay of decoding and re-encoding on selection.
-const COMPRESS_ABOVE_BYTES = 800 * 1024;
 
 // One side (front or back) of the business-card fields below. Self-contained
 // since the parent form only cares about the input names it submits, not
@@ -73,17 +69,18 @@ function BusinessCardPhotoField({
     if (!file) return;
 
     setRemoved(false);
-    setStatus(null);
     let picked = file;
-    if (file.type.startsWith("image/") && file.size > COMPRESS_ABOVE_BYTES) {
-      setStatus("Compressing…");
-      const compressed = await compressImage(file);
-      if (compressed !== file) {
-        picked = compressed;
-        setStatus(`Compressed from ${formatBytes(file.size)} to ${formatBytes(compressed.size)}.`);
+    if (file.type.startsWith("image/")) {
+      setStatus("Cropping…");
+      const processed = await cropAndCompressBusinessCard(file);
+      if (processed !== file) {
+        picked = processed;
+        setStatus(`Cropped and optimized — ${formatBytes(file.size)} to ${formatBytes(processed.size)}.`);
       } else {
         setStatus(null);
       }
+    } else {
+      setStatus(null);
     }
 
     const transfer = new DataTransfer();
