@@ -8,49 +8,56 @@ import type { ContactDraft } from "@/lib/contact-draft";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { FieldGroup, Input, Textarea } from "@/components/ui/field";
 import { Combobox } from "@/components/ui/combobox";
-import { cropAndCompressBusinessCard, formatBytes } from "@/lib/image-compression";
+import { BusinessCardCropDialog, cardAspectForDimensions } from "@/components/contacts/business-card-crop-dialog";
 import { PHONE_FORMAT_HINT } from "@/lib/phone";
 
 type CompanyOption = { id: string; name: string };
 
-// One side (front or back) of the business-card fields below. Self-contained
-// since the parent form only cares about the input names it submits, not
-// this field's internal compressing/removed state. currentUrl is whichever
-// of contact.businessCardFrontUrl / prefill.businessCardFrontUrl applies —
-// carried forward via a hidden field so a scanned draft or an existing value
-// survives the round trip unless the user replaces or removes it.
 // "image/*" (not a specific MIME list) is what gets mobile browsers to
 // offer a camera option in the native picker sheet alongside the gallery.
 const BUSINESS_CARD_ACCEPT = "image/*";
 
-// One visible button that opens a 2-option menu (take a photo / choose from
-// gallery). Relying on the OS's own file-picker sheet to offer both from a
-// single plain input turned out not to be consistent — some browsers never
-// surface the camera that way. So the two choices get their own input here,
-// same as the business-card scan flow: a `capture="environment"` input for
-// the camera, a plain one for the gallery, both feeding the same hidden
-// field that's actually submitted with the form.
+function readImageDimensions(url: string): Promise<{ width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const img = new window.Image();
+    img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+    img.onerror = () => reject(new Error("Could not read the selected image."));
+    img.src = url;
+  });
+}
+
+// One side (front or back) of the business-card fields below. Self-contained
+// since the parent form only cares about the field names it submits, not
+// this field's internal crop/removed state. currentUrl is whichever of
+// contact.businessCardFrontUrl / prefill.businessCardFrontUrl applies —
+// carried forward as the field's starting value so a scanned draft or an
+// existing photo survives the round trip unless the user replaces or
+// removes it. Picking a new photo (via either menu option below) opens
+// BusinessCardCropDialog on it rather than using it as-is, so the user
+// lines the crop box up with the actual card and sees the result before
+// it becomes the submitted value — the picked file itself is never
+// submitted directly, only the cropped data: URL that comes back from the
+// dialog, the same way resolveImageField already accepts a carried-forward
+// one.
 function BusinessCardPhotoField({
   label,
-  fileFieldName,
   dataUrlFieldName,
   removeFieldName,
   currentUrl,
 }: {
   label: string;
-  fileFieldName: string;
   dataUrlFieldName: string;
   removeFieldName: string;
   currentUrl?: string;
 }) {
-  const submittedInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
   const [removed, setRemoved] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [carriedUrl, setCarriedUrl] = useState<string | undefined>(currentUrl);
+  const [cropSource, setCropSource] = useState<{ url: string; aspect: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -68,36 +75,35 @@ function BusinessCardPhotoField({
     event.target.value = "";
     if (!file) return;
 
-    setRemoved(false);
-    let picked = file;
-    if (file.type.startsWith("image/")) {
-      setStatus("Cropping…");
-      const processed = await cropAndCompressBusinessCard(file);
-      if (processed !== file) {
-        picked = processed;
-        setStatus(`Cropped and optimized — ${formatBytes(file.size)} to ${formatBytes(processed.size)}.`);
-      } else {
-        setStatus(null);
-      }
-    } else {
-      setStatus(null);
+    setError(null);
+    const url = URL.createObjectURL(file);
+    try {
+      const { width, height } = await readImageDimensions(url);
+      setCropSource({ url, aspect: cardAspectForDimensions(width, height) });
+    } catch {
+      URL.revokeObjectURL(url);
+      setError("Couldn't read that photo — try a different file.");
     }
-
-    const transfer = new DataTransfer();
-    transfer.items.add(picked);
-    if (submittedInputRef.current) submittedInputRef.current.files = transfer.files;
-    setPreviewUrl((previous) => {
-      if (previous) URL.revokeObjectURL(previous);
-      return URL.createObjectURL(picked);
-    });
   }
 
-  const displayUrl = previewUrl ?? (currentUrl && !removed ? currentUrl : undefined);
+  function handleCropCancel() {
+    if (cropSource) URL.revokeObjectURL(cropSource.url);
+    setCropSource(null);
+  }
+
+  function handleCropApply(dataUrl: string) {
+    if (cropSource) URL.revokeObjectURL(cropSource.url);
+    setCropSource(null);
+    setRemoved(false);
+    setCarriedUrl(dataUrl);
+  }
+
+  const displayUrl = carriedUrl && !removed ? carriedUrl : undefined;
 
   return (
     <div className="flex items-start gap-3">
       {displayUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- data: URL or transient blob: preview, not an optimizable asset
+        // eslint-disable-next-line @next/next/no-img-element -- data: URL preview, not an optimizable asset
         <img
           src={displayUrl}
           alt=""
@@ -106,12 +112,7 @@ function BusinessCardPhotoField({
       )}
       <div className="flex-1 space-y-2">
         <p className="text-xs font-medium text-slate-600 dark:text-slate-400">{label}</p>
-        {currentUrl && !removed && (
-          <input type="hidden" name={dataUrlFieldName} defaultValue={currentUrl} />
-        )}
-        {/* The one input actually submitted with the form — never clicked
-        directly; both menu options below write their picked file into it. */}
-        <input ref={submittedInputRef} name={fileFieldName} type="file" className="hidden" tabIndex={-1} aria-hidden="true" />
+        {displayUrl && <input type="hidden" name={dataUrlFieldName} value={displayUrl} readOnly />}
         <input
           ref={cameraInputRef}
           type="file"
@@ -164,7 +165,7 @@ function BusinessCardPhotoField({
             </div>
           )}
         </div>
-        {status && <p className="text-xs text-slate-500 dark:text-slate-400">{status}</p>}
+        {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
         {currentUrl && (
           <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
             <input
@@ -178,6 +179,14 @@ function BusinessCardPhotoField({
           </label>
         )}
       </div>
+      {cropSource && (
+        <BusinessCardCropDialog
+          imageUrl={cropSource.url}
+          aspect={cropSource.aspect}
+          onCancel={handleCropCancel}
+          onApply={handleCropApply}
+        />
+      )}
     </div>
   );
 }
@@ -264,14 +273,12 @@ export function PartnerContactForm({
         <div className="space-y-3">
           <BusinessCardPhotoField
             label="Front"
-            fileFieldName="businessCardFrontPhoto"
             dataUrlFieldName="businessCardFrontUrl"
             removeFieldName="removeBusinessCardFront"
             currentUrl={contact?.businessCardFrontUrl ?? prefill?.businessCardFrontUrl ?? undefined}
           />
           <BusinessCardPhotoField
             label="Back"
-            fileFieldName="businessCardBackPhoto"
             dataUrlFieldName="businessCardBackUrl"
             removeFieldName="removeBusinessCardBack"
             currentUrl={contact?.businessCardBackUrl ?? prefill?.businessCardBackUrl ?? undefined}
