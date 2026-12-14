@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
+import { Camera } from "lucide-react";
 import type { Company, Contact } from "@/generated/prisma/client";
 import type { ContactFormState } from "@/app/actions/contacts";
 import type { ContactDraft } from "@/lib/contact-draft";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { FieldGroup, Input, Select, Textarea } from "@/components/ui/field";
 import { Combobox } from "@/components/ui/combobox";
 import { compressImage, formatBytes } from "@/lib/image-compression";
@@ -21,6 +22,13 @@ const COMPRESS_ABOVE_BYTES = 800 * 1024;
 // of contact.businessCardFrontUrl / prefill.businessCardFrontUrl applies —
 // carried forward via a hidden field so a scanned draft or an existing value
 // survives the round trip unless the user replaces or removes it.
+const BUSINESS_CARD_ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
+
+// A single file input with no `capture` attribute — unlike a `capture`
+// input, which jumps straight into the camera, this lets the OS's own file
+// picker offer both "Take Photo" and "Photo Library" (iOS/Android phrase it
+// slightly differently) from one sheet, so one button covers both without
+// this component needing to know which the user picked.
 function BusinessCardPhotoField({
   label,
   fileFieldName,
@@ -34,38 +42,45 @@ function BusinessCardPhotoField({
   removeFieldName: string;
   currentUrl?: string;
 }) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [removed, setRemoved] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
-  async function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
+  async function handlePick(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    if (!file) {
-      setStatus(null);
-      return;
-    }
+    if (!file) return;
+
     setRemoved(false);
-    if (!file.type.startsWith("image/") || file.size <= COMPRESS_ABOVE_BYTES) {
-      setStatus(null);
-      return;
+    setStatus(null);
+    if (file.type.startsWith("image/") && file.size > COMPRESS_ABOVE_BYTES) {
+      setStatus("Compressing…");
+      const compressed = await compressImage(file);
+      if (compressed !== file) {
+        const transfer = new DataTransfer();
+        transfer.items.add(compressed);
+        event.target.files = transfer.files;
+        setStatus(`Compressed from ${formatBytes(file.size)} to ${formatBytes(compressed.size)}.`);
+      } else {
+        setStatus(null);
+      }
     }
-    setStatus("Compressing…");
-    const compressed = await compressImage(file);
-    if (compressed === file) {
-      setStatus(null);
-      return;
-    }
-    const transfer = new DataTransfer();
-    transfer.items.add(compressed);
-    event.target.files = transfer.files;
-    setStatus(`Compressed from ${formatBytes(file.size)} to ${formatBytes(compressed.size)}.`);
+
+    const picked = event.target.files?.[0] ?? file;
+    setPreviewUrl((previous) => {
+      if (previous) URL.revokeObjectURL(previous);
+      return URL.createObjectURL(picked);
+    });
   }
+
+  const displayUrl = previewUrl ?? (currentUrl && !removed ? currentUrl : undefined);
 
   return (
     <div className="flex items-start gap-3">
-      {currentUrl && !removed && (
-        // eslint-disable-next-line @next/next/no-img-element -- data: URL, not an optimizable remote/static asset
+      {displayUrl && (
+        // eslint-disable-next-line @next/next/no-img-element -- data: URL or transient blob: preview, not an optimizable asset
         <img
-          src={currentUrl}
+          src={displayUrl}
           alt=""
           className="h-16 w-24 shrink-0 rounded-md border border-slate-200 object-cover dark:border-neutral-700"
         />
@@ -76,12 +91,21 @@ function BusinessCardPhotoField({
           <input type="hidden" name={dataUrlFieldName} defaultValue={currentUrl} />
         )}
         <input
+          ref={fileInputRef}
           name={fileFieldName}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          onChange={handleChange}
-          className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200 dark:text-slate-400 dark:file:bg-neutral-800 dark:file:text-slate-200 dark:hover:file:bg-neutral-700"
+          accept={BUSINESS_CARD_ACCEPT}
+          onChange={handlePick}
+          className="hidden"
         />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className={buttonClasses("secondary", "sm")}
+        >
+          <Camera className="h-4 w-4" />
+          Take a photo or choose one
+        </button>
         {status && <p className="text-xs text-slate-500 dark:text-slate-400">{status}</p>}
         {currentUrl && (
           <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
