@@ -8,7 +8,7 @@ import type { ContactDraft } from "@/lib/contact-draft";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { FieldGroup, Input, Textarea } from "@/components/ui/field";
 import { Combobox } from "@/components/ui/combobox";
-import { BusinessCardCropDialog, cardAspectForDimensions } from "@/components/contacts/business-card-crop-dialog";
+import { BusinessCardCropDialog } from "@/components/contacts/business-card-crop-dialog";
 import { PHONE_FORMAT_HINT } from "@/lib/phone";
 
 type CompanyOption = { id: string; name: string };
@@ -16,15 +16,6 @@ type CompanyOption = { id: string; name: string };
 // "image/*" (not a specific MIME list) is what gets mobile browsers to
 // offer a camera option in the native picker sheet alongside the gallery.
 const BUSINESS_CARD_ACCEPT = "image/*";
-
-function readImageDimensions(url: string): Promise<{ width: number; height: number }> {
-  return new Promise((resolve, reject) => {
-    const img = new window.Image();
-    img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
-    img.onerror = () => reject(new Error("Could not read the selected image."));
-    img.src = url;
-  });
-}
 
 // One side (front or back) of the business-card fields below. Self-contained
 // since the parent form only cares about the field names it submits, not
@@ -56,8 +47,7 @@ function BusinessCardPhotoField({
   const [menuOpen, setMenuOpen] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [carriedUrl, setCarriedUrl] = useState<string | undefined>(currentUrl);
-  const [cropSource, setCropSource] = useState<{ url: string; aspect: number } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [cropImageUrl, setCropImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -70,30 +60,21 @@ function BusinessCardPhotoField({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [menuOpen]);
 
-  async function handlePick(event: React.ChangeEvent<HTMLInputElement>) {
+  function handlePick(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-
-    setError(null);
-    const url = URL.createObjectURL(file);
-    try {
-      const { width, height } = await readImageDimensions(url);
-      setCropSource({ url, aspect: cardAspectForDimensions(width, height) });
-    } catch {
-      URL.revokeObjectURL(url);
-      setError("Couldn't read that photo — try a different file.");
-    }
+    setCropImageUrl(URL.createObjectURL(file));
   }
 
   function handleCropCancel() {
-    if (cropSource) URL.revokeObjectURL(cropSource.url);
-    setCropSource(null);
+    if (cropImageUrl) URL.revokeObjectURL(cropImageUrl);
+    setCropImageUrl(null);
   }
 
   function handleCropApply(dataUrl: string) {
-    if (cropSource) URL.revokeObjectURL(cropSource.url);
-    setCropSource(null);
+    if (cropImageUrl) URL.revokeObjectURL(cropImageUrl);
+    setCropImageUrl(null);
     setRemoved(false);
     setCarriedUrl(dataUrl);
   }
@@ -165,7 +146,6 @@ function BusinessCardPhotoField({
             </div>
           )}
         </div>
-        {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
         {currentUrl && (
           <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
             <input
@@ -179,13 +159,8 @@ function BusinessCardPhotoField({
           </label>
         )}
       </div>
-      {cropSource && (
-        <BusinessCardCropDialog
-          imageUrl={cropSource.url}
-          aspect={cropSource.aspect}
-          onCancel={handleCropCancel}
-          onApply={handleCropApply}
-        />
+      {cropImageUrl && (
+        <BusinessCardCropDialog imageUrl={cropImageUrl} onCancel={handleCropCancel} onApply={handleCropApply} />
       )}
     </div>
   );

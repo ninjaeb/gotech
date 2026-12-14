@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { cropImage } from "@/lib/crop-image";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/field";
+import { cn } from "@/lib/utils";
 
 // Business cards are a fixed, well-known shape — closer to this than a
 // square avatar or logo — so the crop box defaults to it rather than a
@@ -13,12 +14,7 @@ import { Label } from "@/components/ui/field";
 // (3.5:2 = 1.75) and the ISO/EU standard (85:55 ≈ 1.55).
 const CARD_ASPECT_RATIO = 1.6;
 
-// Picks the landscape or portrait version of CARD_ASPECT_RATIO to match
-// how the photo itself was taken, so a card shot either way still gets a
-// crop box shaped like it instead of squashed into the wrong orientation.
-export function cardAspectForDimensions(width: number, height: number): number {
-  return width >= height ? CARD_ASPECT_RATIO : 1 / CARD_ASPECT_RATIO;
-}
+type Orientation = "landscape" | "portrait";
 
 // Output is capped well above what a business card photo needs to look
 // sharp on screen, same reasoning as MAX_DIMENSION in image-compression.ts.
@@ -27,23 +23,26 @@ const OUTPUT_QUALITY = 0.85;
 
 // Shown right after a photo is picked for a business card Front/Back field
 // (see BusinessCardPhotoField in contact-form.tsx / partner-contact-form.tsx)
-// — unlike the auto-detected card-flipping done for the dedicated "scan a
-// business card" flow, this lets the user drag/zoom the actual photo to
-// line the crop box up with the real card edges, and see exactly what will
-// be kept before committing to it. Cancelling leaves the field untouched;
-// Apply hands back the finished JPEG as a data: URL, the same shape a
-// carried-forward business card photo already rides in.
+// — lets the user drag/zoom the actual photo to line the crop box up with
+// the real card edges, and see exactly what will be kept before committing
+// to it. The crop box's own orientation (most cards are landscape, hence
+// the default) is independent of how the photo itself was held — a
+// portrait phone photo can still contain a landscape card — so it's a
+// toggle the user picks, not something guessed from the photo's
+// dimensions. Cancelling leaves the field untouched; Apply hands back the
+// finished JPEG as a data: URL, the same shape a carried-forward business
+// card photo already rides in.
 export function BusinessCardCropDialog({
   imageUrl,
-  aspect,
   onCancel,
   onApply,
 }: {
   imageUrl: string;
-  aspect: number;
   onCancel: () => void;
   onApply: (dataUrl: string) => void;
 }) {
+  const [orientation, setOrientation] = useState<Orientation>("landscape");
+  const aspect = orientation === "landscape" ? CARD_ASPECT_RATIO : 1 / CARD_ASPECT_RATIO;
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
@@ -98,9 +97,30 @@ export function BusinessCardCropDialog({
           </button>
         </div>
 
-        <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+        <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
           Drag and zoom so the box covers just the card, then apply.
         </p>
+
+        <div className="mb-3 flex items-center gap-2 text-xs">
+          <span className="text-slate-500 dark:text-slate-400">Card shape:</span>
+          <div className="inline-flex overflow-hidden rounded-md border border-slate-200 dark:border-neutral-700">
+            {(["landscape", "portrait"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setOrientation(option)}
+                className={cn(
+                  "px-2.5 py-1 capitalize",
+                  orientation === option
+                    ? "bg-led text-led-ink"
+                    : "bg-white text-slate-600 hover:bg-slate-50 dark:bg-neutral-900 dark:text-slate-300 dark:hover:bg-neutral-800",
+                )}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className="relative h-72 w-full overflow-hidden rounded-md bg-slate-900 sm:h-80">
           <Cropper
