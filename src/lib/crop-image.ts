@@ -43,13 +43,20 @@ function getContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   return ctx;
 }
 
-// Renders the square region `cropPixels` (in the source image's own pixel
+// Renders the region `cropPixels` (in the source image's own pixel
 // coordinates, as react-easy-crop's onCropComplete reports them) out of
-// `imageUrl`, rotated first by `rotationDegrees`, onto a fixed
-// OUTPUT_SIZE-square canvas — the standard two-pass recipe for cropping a
-// rotated image: rotate the whole image onto a big-enough canvas first,
-// then cut the already-rotated crop rectangle out of that.
-export async function cropImage(imageUrl: string, cropPixels: Area, rotationDegrees: number): Promise<string> {
+// `imageUrl`, rotated first by `rotationDegrees`, onto an output canvas —
+// the standard two-pass recipe for cropping a rotated image: rotate the
+// whole image onto a big-enough canvas first, then cut the already-rotated
+// crop rectangle out of that. Defaults to the square PNG output the logo
+// crop dialog has always produced; pass `options` for a differently shaped
+// or encoded result (e.g. the business-card dialog's non-square JPEG).
+export async function cropImage(
+  imageUrl: string,
+  cropPixels: Area,
+  rotationDegrees: number,
+  options?: { width?: number; height?: number; mimeType?: string; quality?: number },
+): Promise<string> {
   const image = await loadImage(imageUrl);
 
   const rotatedCanvas = document.createElement("canvas");
@@ -62,9 +69,11 @@ export async function cropImage(imageUrl: string, cropPixels: Area, rotationDegr
   rotatedCtx.translate(-image.width / 2, -image.height / 2);
   rotatedCtx.drawImage(image, 0, 0);
 
+  const outputWidth = options?.width ?? OUTPUT_SIZE;
+  const outputHeight = options?.height ?? OUTPUT_SIZE;
   const outputCanvas = document.createElement("canvas");
-  outputCanvas.width = OUTPUT_SIZE;
-  outputCanvas.height = OUTPUT_SIZE;
+  outputCanvas.width = outputWidth;
+  outputCanvas.height = outputHeight;
   const outputCtx = getContext(outputCanvas);
   outputCtx.drawImage(
     rotatedCanvas,
@@ -74,9 +83,12 @@ export async function cropImage(imageUrl: string, cropPixels: Area, rotationDegr
     cropPixels.height,
     0,
     0,
-    OUTPUT_SIZE,
-    OUTPUT_SIZE,
+    outputWidth,
+    outputHeight,
   );
 
-  return outputCanvas.toDataURL("image/png");
+  const mimeType = options?.mimeType ?? "image/png";
+  return options?.quality !== undefined
+    ? outputCanvas.toDataURL(mimeType, options.quality)
+    : outputCanvas.toDataURL(mimeType);
 }
