@@ -10,6 +10,7 @@ import { FieldGroup, Input, Select, Textarea } from "@/components/ui/field";
 import { Combobox } from "@/components/ui/combobox";
 import { compressImage, formatBytes } from "@/lib/image-compression";
 import { BusinessCardCropDialog, cardAspectForDimensions } from "@/components/contacts/business-card-crop-dialog";
+import { detectCardBounds, type DetectedBounds } from "@/lib/detect-card-bounds";
 import { LIFECYCLE_STAGES, LIFECYCLE_STAGE_LABELS } from "@/lib/labels";
 import { PHONE_FORMAT_HINT } from "@/lib/phone";
 
@@ -60,7 +61,9 @@ function BusinessCardPhotoField({
   const [menuOpen, setMenuOpen] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [carriedUrl, setCarriedUrl] = useState<string | undefined>(currentUrl);
-  const [cropSource, setCropSource] = useState<{ url: string; aspect: number } | null>(null);
+  const [cropSource, setCropSource] = useState<{ url: string; aspect: number; initialArea: DetectedBounds | null } | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -83,7 +86,9 @@ function BusinessCardPhotoField({
     const url = URL.createObjectURL(file);
     try {
       const { width, height } = await readImageDimensions(url);
-      setCropSource({ url, aspect: cardAspectForDimensions(width, height) });
+      const aspect = cardAspectForDimensions(width, height);
+      const initialArea = await detectCardBounds(url, aspect);
+      setCropSource({ url, aspect, initialArea });
     } catch {
       URL.revokeObjectURL(url);
       setError("Couldn't read that photo — try a different file.");
@@ -187,6 +192,7 @@ function BusinessCardPhotoField({
         <BusinessCardCropDialog
           imageUrl={cropSource.url}
           aspect={cropSource.aspect}
+          initialArea={cropSource.initialArea}
           onCancel={handleCropCancel}
           onApply={handleCropApply}
         />
