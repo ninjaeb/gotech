@@ -22,7 +22,9 @@ const COMPRESS_ABOVE_BYTES = 800 * 1024;
 // of contact.businessCardFrontUrl / prefill.businessCardFrontUrl applies —
 // carried forward via a hidden field so a scanned draft or an existing value
 // survives the round trip unless the user replaces or removes it.
-const BUSINESS_CARD_ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
+// "image/*" (not a specific MIME list) is what gets mobile browsers to
+// offer a camera option in the native picker sheet alongside the gallery.
+const BUSINESS_CARD_ACCEPT = "image/*";
 
 // A single file input with no `capture` attribute — unlike a `capture`
 // input, which jumps straight into the camera, this lets the OS's own file
