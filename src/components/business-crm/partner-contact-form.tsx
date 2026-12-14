@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
-import { Camera } from "lucide-react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { Camera, ChevronDown, Image as ImageIcon } from "lucide-react";
 import type { PartnerContact } from "@/generated/prisma/client";
 import type { PartnerContactFormState } from "@/app/actions/partner-contacts";
 import type { ContactDraft } from "@/lib/contact-draft";
@@ -27,11 +27,13 @@ const COMPRESS_ABOVE_BYTES = 800 * 1024;
 // offer a camera option in the native picker sheet alongside the gallery.
 const BUSINESS_CARD_ACCEPT = "image/*";
 
-// A single file input with no `capture` attribute — unlike a `capture`
-// input, which jumps straight into the camera, this lets the OS's own file
-// picker offer both "Take Photo" and "Photo Library" (iOS/Android phrase it
-// slightly differently) from one sheet, so one button covers both without
-// this component needing to know which the user picked.
+// One visible button that opens a 2-option menu (take a photo / choose from
+// gallery). Relying on the OS's own file-picker sheet to offer both from a
+// single plain input turned out not to be consistent — some browsers never
+// surface the camera that way. So the two choices get their own input here,
+// same as the business-card scan flow: a `capture="environment"` input for
+// the camera, a plain one for the gallery, both feeding the same hidden
+// field that's actually submitted with the form.
 function BusinessCardPhotoField({
   label,
   fileFieldName,
@@ -45,31 +47,48 @@ function BusinessCardPhotoField({
   removeFieldName: string;
   currentUrl?: string;
 }) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const submittedInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [removed, setRemoved] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    function handleClickOutside(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [menuOpen]);
+
   async function handlePick(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file) return;
 
     setRemoved(false);
     setStatus(null);
+    let picked = file;
     if (file.type.startsWith("image/") && file.size > COMPRESS_ABOVE_BYTES) {
       setStatus("Compressing…");
       const compressed = await compressImage(file);
       if (compressed !== file) {
-        const transfer = new DataTransfer();
-        transfer.items.add(compressed);
-        event.target.files = transfer.files;
+        picked = compressed;
         setStatus(`Compressed from ${formatBytes(file.size)} to ${formatBytes(compressed.size)}.`);
       } else {
         setStatus(null);
       }
     }
 
-    const picked = event.target.files?.[0] ?? file;
+    const transfer = new DataTransfer();
+    transfer.items.add(picked);
+    if (submittedInputRef.current) submittedInputRef.current.files = transfer.files;
     setPreviewUrl((previous) => {
       if (previous) URL.revokeObjectURL(previous);
       return URL.createObjectURL(picked);
@@ -93,22 +112,61 @@ function BusinessCardPhotoField({
         {currentUrl && !removed && (
           <input type="hidden" name={dataUrlFieldName} defaultValue={currentUrl} />
         )}
+        {/* The one input actually submitted with the form — never clicked
+        directly; both menu options below write their picked file into it. */}
+        <input ref={submittedInputRef} name={fileFieldName} type="file" className="hidden" tabIndex={-1} aria-hidden="true" />
         <input
-          ref={fileInputRef}
-          name={fileFieldName}
+          ref={cameraInputRef}
+          type="file"
+          accept={BUSINESS_CARD_ACCEPT}
+          capture="environment"
+          onChange={handlePick}
+          className="hidden"
+        />
+        <input
+          ref={galleryInputRef}
           type="file"
           accept={BUSINESS_CARD_ACCEPT}
           onChange={handlePick}
           className="hidden"
         />
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className={buttonClasses("secondary", "sm")}
-        >
-          <Camera className="h-4 w-4" />
-          Take a photo or choose one
-        </button>
+        <div ref={menuRef} className="relative inline-block">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            className={buttonClasses("secondary", "sm")}
+          >
+            <Camera className="h-4 w-4" />
+            Take a photo or choose one
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+          {menuOpen && (
+            <div className="absolute left-0 top-full z-10 mt-1 w-48 rounded-md border border-slate-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  cameraInputRef.current?.click();
+                }}
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-neutral-800"
+              >
+                <Camera className="h-4 w-4" />
+                Take a photo
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  galleryInputRef.current?.click();
+                }}
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-neutral-800"
+              >
+                <ImageIcon className="h-4 w-4" />
+                Choose from gallery
+              </button>
+            </div>
+          )}
+        </div>
         {status && <p className="text-xs text-slate-500 dark:text-slate-400">{status}</p>}
         {currentUrl && (
           <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
