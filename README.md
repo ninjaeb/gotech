@@ -87,6 +87,8 @@ This creates the schema and generates the Prisma Client into `src/generated/pris
 
 > Prisma Client is generated to `src/generated/prisma` (not `node_modules`) and is gitignored. Run `npx prisma generate` again any time the schema changes without running a migration.
 
+
+**Setting up a brand-new, empty database** (a staging copy, a new dev machine)? Run `npm run setup-fresh-database` instead of `npx prisma migrate deploy` the first time. One older migration (`20260911083105_invoicing_phase_1b`) is dated before the migration that creates a table it changes, so a from-scratch `migrate deploy` stops on it with "Table 'DocumentEvent' doesn't exist". The script applies the same migration files in the order that works and leaves the database with the same migration history as production, so every later `migrate deploy` works as usual. It refuses to run on a database that already has tables. An existing database, including production, never needs it. The migrations use MariaDB syntax, so use MariaDB (cPanel's MySQL databases are MariaDB), not MySQL 8.
 ### 4. Seed your first login (and sample data)
 
 ```bash
