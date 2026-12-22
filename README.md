@@ -389,6 +389,28 @@ The home page itself carries schema.org `WebSite` (with a `SearchAction` for its
 
 The whole directory — home page, every listing, every category page — carries its language as a leading URL segment: `/en/directory`, `/zh/directory/some-company`, `/ms/directory/category/web-design`, and so on. All three languages are equally real, separately indexable pages this way, not query-param or cookie-only variants of one canonical URL. The language switcher navigates to the same page under the new locale segment (and still sets a `directory_locale` cookie alongside it, read by the bare, un-prefixed `/directory/*` paths below and by `/business/login`, which shares the same header but isn't part of the locale-prefixed tree itself). Every directory page declares its other language versions as `hreflang` alternates of itself, and `/sitemap.xml` lists all three language URLs (plus an `x-default` alternate) for the home page, every populated category page, every location page, and every listing — a listing entry also names its logo via the [Google Images sitemap extension](https://developers.google.com/search/docs/crawling-indexing/sitemaps/image-sitemaps), and a category or location entry's `lastmod` is the most recent publish date among its listings (only listings had one before). The old bare `/directory`, `/directory/<slug>`, `/directory/signup`, and `/directory/category/<name>[/zh|/ms]` URLs (from before this scheme existed) still work — each is now a permanent redirect into its locale-prefixed equivalent, so old bookmarks and search results don't break. `/robots.txt` allows `/directory` and each locale-prefixed variant, and disallows the rest of the app (everywhere else already requires a login, so this is belt-and-suspenders). The directory's own search box filters as you type (matching a service's title or description too), with no page reload.
 
+### 21. MCP server for Claude (optional)
+
+`/api/mcp` serves the CRM as a [Model Context Protocol](https://modelcontextprotocol.io) server (Streamable HTTP, stateless JSON responses), so Claude, or any other MCP client, can work with your Contacts and Companies directly:
+
+| Tool | What it does |
+|---|---|
+| `search_contacts`, `search_companies` | Find records by name, email, phone, title, company, domain or address. Every word must match; a local phone number like `012-345 6789` also finds the stored `+60...` form |
+| `get_contact`, `get_company` | One record in full: details, notes, tags, its contacts/company, deals with stage and status, open tasks, and the 10 latest activities. Never includes photo or business-card image data |
+| `create_contact`, `create_company` | Add a record, with the same normalization as the staff forms (title-cased names, `+<digits>` phones, curated industry and lifecycle values). Refuses an apparent duplicate (same email or phone; same company name) unless told `allowDuplicate` |
+| `update_contact`, `update_company` | Change only the fields passed; `null` clears a field |
+| `add_note` | Log a NOTE, CALL or MEETING on a contact and/or company's timeline |
+
+Nothing deletes records, and nothing sends email, WhatsApp, sequences or newsletters. Notes added this way don't fire @mention notifications.
+
+1. **Set `MCP_ACCESS_TOKEN`** in the Node app screen to a long random secret (`openssl rand -hex 32`, at least 32 characters) and restart. Until it's set, `/api/mcp` answers 404.
+2. **Connect a client.** The token goes either in the URL or in a header:
+   - **Claude (claude.ai, the desktop and mobile apps):** *Settings → Connectors → Add custom connector*, URL `https://<your CRM domain>/api/mcp/<MCP_ACCESS_TOKEN>`. Treat that URL like a password.
+   - **Claude Code and other clients that take headers:** URL `https://<your CRM domain>/api/mcp` with `Authorization: Bearer <MCP_ACCESS_TOKEN>`, e.g. `claude mcp add --transport http gotka-crm https://<your CRM domain>/api/mcp --header "Authorization: Bearer <token>"`.
+3. **To revoke access**, change or clear `MCP_ACCESS_TOKEN` and restart; every connected client stops working at once.
+
+A wrong token gets a 401, and 20 wrong tries from one address inside 15 minutes lock that address out for the rest of the window. A request carrying a browser `Origin` header other than claude.ai/claude.com (or one listed in `MCP_ALLOWED_ORIGINS`) is refused. `npm run test:mcp` checks the protocol, auth and every tool against a fake database.
+
 ## Deploying on cPanel
 
 The app ships with everything needed for cPanel's **Setup Node.js App** tool (Phusion Passenger): a plain-Node `server.js` entrypoint that regenerates the Prisma Client and rebuilds the app itself on every start (see "No `postinstall` step" below for why that isn't handled by `npm install`).

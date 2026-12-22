@@ -12,6 +12,7 @@
     "clear-data": "tsx scripts/clear-data.ts",
     "test:money": "tsx scripts/test-money.ts",
     "test:profit-sharing": "tsx scripts/test-profit-sharing.ts",
+    "test:mcp": "tsx scripts/test-mcp.ts",
     "seed-profit-sharing": "tsx scripts/seed-profit-sharing.ts",
     "sync-email": "tsx scripts/sync-email.ts",
     "deploy": "tsx scripts/deploy.ts",

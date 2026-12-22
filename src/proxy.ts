@@ -80,6 +80,10 @@ const ALWAYS_PUBLIC_PREFIXES = [
   // indexnow.ts) — both fetched by machines that have no session.
   "/api/health",
   "/indexnow-key.txt",
+  // /api/mcp is the CRM's MCP server (src/app/api/mcp), called by an AI
+  // client such as Claude rather than a signed-in browser — authenticated
+  // by its own MCP_ACCESS_TOKEN check (src/lib/mcp/auth.ts), not a session.
+  "/api/mcp",
 ];
 
 // The client portal (/portal/*) is a second, independent visitor type with
