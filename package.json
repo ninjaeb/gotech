@@ -15,6 +15,7 @@
     "seed-profit-sharing": "tsx scripts/seed-profit-sharing.ts",
     "sync-email": "tsx scripts/sync-email.ts",
     "deploy": "tsx scripts/deploy.ts",
+    "setup-fresh-database": "tsx scripts/setup-fresh-database.ts",
     "process-sequences": "tsx scripts/process-sequences.ts",
     "send-newsletters": "tsx scripts/send-newsletters.ts",
     "send-whatsapp-broadcasts": "tsx scripts/send-whatsapp-broadcasts.ts",
