@@ -400,6 +400,8 @@ The whole directory — home page, every listing, every category page — carrie
 | `create_contact`, `create_company` | Add a record, with the same normalization as the staff forms (title-cased names, `+<digits>` phones, curated industry and lifecycle values). Refuses an apparent duplicate (same email or phone; same company name) unless told `allowDuplicate` |
 | `update_contact`, `update_company` | Change only the fields passed; `null` clears a field |
 | `add_note` | Log a NOTE, CALL or MEETING on a contact and/or company's timeline |
+| `list_team_members` | The staff logins (no partners) and their ids, for assigning tasks |
+| `create_task` | Add a task with a type, priority, due date, assignees and an optional contact/company link. Runs the same Google Calendar sync as the staff form; sends no WhatsApp or email notification |
 
 Nothing deletes records, and nothing sends email, WhatsApp, sequences or newsletters. Notes added this way don't fire @mention notifications.
 

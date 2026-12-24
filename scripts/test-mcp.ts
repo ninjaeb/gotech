@@ -43,7 +43,11 @@ function fakeDb(options: { duplicates?: boolean } = {}) {
     },
     async create(args: { data: Record<string, unknown> }) {
       calls.push({ model: name, method: "create", args });
-      return { ...rows[0], ...args.data, id: "new", createdAt: now, updatedAt: now };
+      const row: Record<string, unknown> = { ...rows[0], ...args.data, id: "new", createdAt: now, updatedAt: now };
+      // A nested create ({ assignees: { create: [...] } }) comes back from
+      // Prisma as the related rows, not the input shape.
+      if (row.assignees && !Array.isArray(row.assignees)) row.assignees = [];
+      return row;
     },
     async update(args: { data: Record<string, unknown> }) {
       calls.push({ model: name, method: "update", args });
@@ -54,6 +58,8 @@ function fakeDb(options: { duplicates?: boolean } = {}) {
     contact: model("contact", [contact]),
     company: model("company", [company]),
     activity: model("activity", [{ id: "a1", type: "NOTE", content: "", createdAt: now }]),
+    task: model("task", [{ id: "t1", title: "", type: "OTHER", priority: "MEDIUM", dueDate: null, contact: null, company: null, assignees: [] }]),
+    user: model("user", [{ id: "u1", name: "Eugene", email: "eugene@example.com", role: "ADMIN" }]),
   } as unknown as CrmDb;
   return { db, calls };
 }
@@ -103,14 +109,14 @@ async function main() {
     assert.equal(response.error.code, -32601);
   });
 
-  await test("tools/list lists all nine tools with schemas and no delete", async () => {
+  await test("tools/list lists all eleven tools with schemas and no delete", async () => {
     const tools = createCrmTools(fakeDb().db);
     const response = await handleMcpMessage({ jsonrpc: "2.0", id: 3, method: "tools/list" }, tools, SERVER);
     assert.ok(response && "result" in response);
     const listed = (response.result as { tools: { name: string; inputSchema: { type: string } }[] }).tools;
     assert.deepEqual(
       listed.map((tool) => tool.name),
-      ["search_contacts", "get_contact", "create_contact", "update_contact", "search_companies", "get_company", "create_company", "update_company", "add_note"],
+      ["search_contacts", "get_contact", "create_contact", "update_contact", "search_companies", "get_company", "create_company", "update_company", "list_team_members", "create_task", "add_note"],
     );
     assert.ok(listed.every((tool) => tool.inputSchema.type === "object"));
     assert.ok(!listed.some((tool) => /delete/.test(tool.name)));
@@ -272,6 +278,62 @@ async function main() {
       contactId: "c1",
       companyId: null,
     });
+  });
+
+  await test("create_task links a contact, assigns staff and syncs the calendar", async () => {
+    const { db, calls } = fakeDb();
+    const synced: string[] = [];
+    const changed: string[] = [];
+    const tools = createCrmTools(db, (paths) => changed.push(...paths), (id) => {
+      synced.push(id);
+    });
+    const result = await call(tools, "create_task", {
+      title: "Call Elizabeth",
+      type: "call",
+      priority: "high",
+      dueDate: "2026-12-28",
+      contactId: "c1",
+      assigneeIds: ["u1"],
+    });
+    assert.equal(result.isError, false, result.content[0].text);
+    const create = calls.find((entry) => entry.model === "task" && entry.method === "create")!;
+    assert.deepEqual(create.args.data, {
+      title: "Call Elizabeth",
+      description: null,
+      type: "CALL",
+      priority: "HIGH",
+      dueDate: new Date("2026-12-28"),
+      contactId: "c1",
+      companyId: null,
+      assignees: { create: [{ userId: "u1" }] },
+    });
+    assert.deepEqual(synced, ["new"]);
+    assert.ok(changed.includes("/system/tasks") && changed.includes("/system/contacts/c1"));
+  });
+
+  await test("create_task rejects bad input before any write", async () => {
+    const { db, calls } = fakeDb();
+    const tools = createCrmTools(db);
+    for (const args of [
+      {},
+      { title: "x", dueDate: "next friday" },
+      { title: "x", dueDate: "2026-13-45" },
+      { title: "x", type: "PARTY" },
+      { title: "x", contactId: "missing" },
+      { title: "x", assigneeIds: ["nobody"] },
+      { title: "x", assigneeIds: "u1" },
+    ]) {
+      const result = await call(tools, "create_task", args);
+      assert.equal(result.isError, true, `create_task ${JSON.stringify(args)} should be rejected`);
+    }
+    assert.ok(!calls.some((entry) => entry.method === "create"));
+  });
+
+  await test("list_team_members leaves out partners", async () => {
+    const { db, calls } = fakeDb();
+    const result = await call(createCrmTools(db), "list_team_members", {});
+    assert.equal(result.isError, false);
+    assert.deepEqual((calls[0].args as { where: unknown }).where, { role: { not: "PARTNER" } });
   });
 
   console.log(`\n${passed} passed`);
