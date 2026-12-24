@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { handleMcpHttp, type McpServerInfo } from "@/lib/mcp/protocol";
 import { createCrmTools } from "@/lib/mcp/crm-tools";
+import { syncTaskCalendarEvents } from "@/lib/task-calendar-sync";
 import { bearerToken, configuredToken, isLockedOut, originAllowed, recordFailure, tokensMatch } from "@/lib/mcp/auth";
 
 // The Gotka CRM as an MCP server, so an AI client such as Claude can look
@@ -18,11 +19,11 @@ export const dynamic = "force-dynamic";
 const SERVER: McpServerInfo = {
   name: "gotka-crm",
   title: "Gotka CRM",
-  version: "1.0.0",
+  version: "1.1.0",
   instructions:
     "Tools for the Gotka CRM's contacts (people) and companies (client businesses). " +
     "Search before creating, to avoid duplicates. Updates change only the fields you pass. " +
-    "Use add_note to record calls, meetings and remarks on a record's timeline. " +
+    "Use add_note to record calls, meetings and remarks on a record's timeline, and create_task for something still to do. " +
     "Nothing here deletes records or sends messages to anyone.",
 };
 
@@ -60,9 +61,21 @@ async function handle(request: Request, context: RouteContext): Promise<Response
     return unauthorized();
   }
 
-  const tools = createCrmTools(db, (paths) => {
-    for (const path of paths) revalidatePath(path);
-  });
+  const tools = createCrmTools(
+    db,
+    (paths) => {
+      for (const path of paths) revalidatePath(path);
+    },
+    async (taskId) => {
+      // Same calendar sync the staff task form runs. A calendar hiccup
+      // mustn't fail a task that's already saved, so it's only logged.
+      try {
+        await syncTaskCalendarEvents(taskId);
+      } catch (error) {
+        console.error(`[mcp] calendar sync for task ${taskId} failed:`, error);
+      }
+    },
+  );
   return handleMcpHttp(request, tools, SERVER, (tool, error) => {
     console.error(`[mcp] ${tool} failed:`, error);
   });

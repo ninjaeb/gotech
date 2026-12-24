@@ -3,7 +3,7 @@ import { toTitleCase } from "../names";
 import { ToolInputError, type McpTool } from "./protocol";
 
 // The CRM tools the MCP endpoint (src/app/api/mcp) offers: look up, create
-// and edit Contacts and Companies, and log a note against one. Writes apply
+// and edit Contacts and Companies, log a note against one, and add Tasks. Writes apply
 // the same rules as the staff forms in src/app/actions/contacts.ts and
 // companies.ts — title-cased names, phone numbers stored as "+<digits>",
 // curated industry/lifecycle values — so a record edited through Claude
@@ -57,6 +57,10 @@ export const INDUSTRY_VALUES = [
 // actually sent or received, and a note can't honestly claim that.
 export const NOTE_TYPE_VALUES = ["NOTE", "CALL", "MEETING"] as const;
 
+// Mirror TaskType and TaskPriority in prisma/schema.prisma.
+export const TASK_TYPE_VALUES = ["CALL", "EMAIL", "MEETING", "FOLLOW_UP", "MILESTONE", "OTHER"] as const;
+export const TASK_PRIORITY_VALUES = ["LOW", "MEDIUM", "HIGH"] as const;
+
 // The slice of the Prisma client these tools use, typed loosely on purpose:
 // the where/select objects below are built at runtime from tool arguments,
 // and the real PrismaClient (src/lib/db.ts) satisfies this as-is, as does
@@ -67,11 +71,16 @@ type Delegate = {
   create(args: any): Promise<unknown>; // eslint-disable-line @typescript-eslint/no-explicit-any
   update(args: any): Promise<unknown>; // eslint-disable-line @typescript-eslint/no-explicit-any
 };
-export type CrmDb = { contact: Delegate; company: Delegate; activity: Delegate };
+export type CrmDb = { contact: Delegate; company: Delegate; activity: Delegate; task: Delegate; user: Delegate };
 
 // Called after every successful write with the CRM pages that now show
 // stale data, so the route handler can revalidate them.
 export type OnCrmChange = (paths: string[]) => void;
+
+// Called after create_task succeeds, so the route handler can run the same
+// Google Calendar sync the staff form does (src/lib/task-calendar-sync.ts).
+// Kept out of this file so it stays free of server-only imports.
+export type OnTaskCreated = (taskId: string) => Promise<void> | void;
 
 const MAX_SHORT_TEXT = 255;
 const MAX_LONG_TEXT = 20_000;
@@ -303,7 +312,30 @@ function taskSummary(row: { id: string; title: string; priority: string; dueDate
 
 // ---------------------------------------------------------------------------
 
-export function createCrmTools(db: CrmDb, onChange: OnCrmChange = () => {}): McpTool[] {
+// A due date as YYYY-MM-DD (stored as that day, like the staff form's date
+// field) or a full ISO date-time.
+function dueDateArg(args: Record<string, unknown>): Date | null {
+  const patch = optionalString(args, "dueDate", 40);
+  if (!patch.set || patch.value === null) return null;
+  const value = patch.value;
+  if (!/^\d{4}-\d{2}-\d{2}([T ][\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/.test(value)) {
+    throw new ToolInputError('"dueDate" must be a date like 2026-12-28, or an ISO date-time like 2026-12-28T10:00:00+08:00.');
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) throw new ToolInputError('"dueDate" is not a real date.');
+  return date;
+}
+
+function stringList(args: Record<string, unknown>, key: string): string[] {
+  const value = args[key];
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) {
+    throw new ToolInputError(`"${key}" must be a list of ids.`);
+  }
+  return [...new Set(value.map((item) => item.trim()).filter(Boolean))].slice(0, 20);
+}
+
+export function createCrmTools(db: CrmDb, onChange: OnCrmChange = () => {}, onTaskCreated: OnTaskCreated = () => {}): McpTool[] {
   async function requireCompany(id: string) {
     const company = await db.company.findUnique({ where: { id }, select: { id: true } });
     if (!company) throw new ToolInputError(`No company with id "${id}". Use search_companies to find it.`);
@@ -709,6 +741,123 @@ export function createCrmTools(db: CrmDb, onChange: OnCrmChange = () => {}): Mcp
         const row = (await db.company.update({ where: { id }, data: data, select: companySummarySelect })) as CompanySummaryRow;
         onChange(["/system/companies", `/system/companies/${id}`]);
         return { updated: companySummary(row), changedFields: Object.keys(data) };
+      },
+    },
+    {
+      name: "list_team_members",
+      title: "List team members",
+      description: "List the CRM's staff logins (not partners), with their ids, so a task can be assigned to someone with create_task.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+      async handler() {
+        const rows = (await db.user.findMany({
+          where: { role: { not: "PARTNER" } },
+          select: { id: true, name: true, email: true, role: true },
+          orderBy: { name: "asc" },
+        })) as { id: string; name: string; email: string; role: string }[];
+        return { count: rows.length, members: rows };
+      },
+    },
+    {
+      name: "create_task",
+      title: "Create task",
+      description:
+        "Add a task (a call, follow-up, meeting and so on) to the CRM's Tasks list, optionally linked to a contact and/or company, with a due date and assignees. It shows on the Tasks page and on the linked record. Assignees get it on their linked Google Calendar if they connected one, as with the staff form, but no WhatsApp or email notification is sent.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          title: { type: "string", description: "What to do, e.g. \"Call Elizabeth about a website\" (required)." },
+          description: { type: "string", description: "More detail." },
+          type: { type: "string", enum: [...TASK_TYPE_VALUES], description: "Default OTHER." },
+          priority: { type: "string", enum: [...TASK_PRIORITY_VALUES], description: "Default MEDIUM." },
+          dueDate: { type: "string", description: "YYYY-MM-DD, or an ISO date-time with offset (Malaysia is +08:00)." },
+          contactId: { type: "string", description: "The contact it's about." },
+          companyId: { type: "string", description: "The company it's about." },
+          assigneeIds: { type: "array", items: { type: "string" }, description: "Ids from list_team_members of who's responsible." },
+        },
+        required: ["title"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      async handler(args) {
+        const title = requireString(args, "title");
+        const description = optionalString(args, "description", MAX_LONG_TEXT);
+        const type = optionalEnum(args, "type", TASK_TYPE_VALUES);
+        const priority = optionalEnum(args, "priority", TASK_PRIORITY_VALUES);
+        const dueDate = dueDateArg(args);
+        const contactId = optionalString(args, "contactId");
+        const companyId = optionalString(args, "companyId");
+        const assigneeIds = stringList(args, "assigneeIds");
+        const contact = contactId.set && contactId.value ? contactId.value : null;
+        const company = companyId.set && companyId.value ? companyId.value : null;
+        if (contact) {
+          const found = await db.contact.findUnique({ where: { id: contact }, select: { id: true } });
+          if (!found) throw new ToolInputError(`No contact with id "${contact}".`);
+        }
+        if (company) await requireCompany(company);
+        if (assigneeIds.length > 0) {
+          const staff = (await db.user.findMany({
+            where: { id: { in: assigneeIds }, role: { not: "PARTNER" } },
+            select: { id: true },
+          })) as { id: string }[];
+          const missing = assigneeIds.filter((id) => !staff.some((user) => user.id === id));
+          if (missing.length > 0) {
+            throw new ToolInputError(`Not a team member: ${missing.join(", ")}. Use list_team_members for valid ids.`);
+          }
+        }
+        const row = (await db.task.create({
+          data: {
+            title,
+            description: description.set ? description.value : null,
+            type: (type.set && type.value) || "OTHER",
+            priority: (priority.set && priority.value) || "MEDIUM",
+            dueDate,
+            contactId: contact,
+            companyId: company,
+            assignees: { create: assigneeIds.map((userId) => ({ userId })) },
+          },
+          select: {
+            id: true,
+            title: true,
+            type: true,
+            priority: true,
+            dueDate: true,
+            contact: { select: { id: true, firstName: true, lastName: true } },
+            company: { select: { id: true, name: true } },
+            assignees: { select: { user: { select: { id: true, name: true } } } },
+          },
+        })) as {
+          id: string;
+          title: string;
+          type: string;
+          priority: string;
+          dueDate: Date | null;
+          contact: { id: string; firstName: string; lastName: string | null } | null;
+          company: { id: string; name: string } | null;
+          assignees: { user: { id: string; name: string } }[];
+        };
+        await onTaskCreated(row.id);
+        onChange(
+          [
+            "/system/tasks",
+            "/system",
+            `/system/tasks/${row.id}`,
+            contact ? `/system/contacts/${contact}` : "",
+            company ? `/system/companies/${company}` : "",
+          ].filter(Boolean),
+        );
+        return {
+          created: {
+            id: row.id,
+            title: row.title,
+            type: row.type,
+            priority: row.priority,
+            dueDate: iso(row.dueDate),
+            contact: row.contact ? { id: row.contact.id, name: fullName(row.contact.firstName, row.contact.lastName) } : null,
+            company: row.company,
+            assignees: row.assignees.map((entry) => entry.user),
+          },
+        };
       },
     },
     {
