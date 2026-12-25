@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import path from "node:path";
 import { db } from "../src/lib/db";
@@ -30,6 +30,15 @@ import { verifyWebhookSignature } from "../src/lib/webhook-signature";
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "127.0.0.1";
 const REPO_ROOT = path.resolve(__dirname, "..");
+
+// The commit this process runs, shown by /health so a deploy can be checked.
+const COMMIT = (() => {
+  try {
+    return execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: REPO_ROOT, encoding: "utf8" }).trim();
+  } catch {
+    return process.env.GIT_COMMIT ?? null;
+  }
+})();
 
 const SERVER: McpServerInfo = {
   name: "gotka-crm",
@@ -146,7 +155,7 @@ const server = createServer(async (req, res) => {
       } catch {
         dbOk = false;
       }
-      return send(res, dbOk ? 200 : 503, JSON.stringify({ ok: dbOk, commit: process.env.GIT_COMMIT ?? null }));
+      return send(res, dbOk ? 200 : 503, JSON.stringify({ ok: dbOk, commit: COMMIT }));
     }
     if (url.pathname === "/deploy" && req.method === "POST") return await handleDeploy(req, res);
     if (parts[0] === "mcp" && parts.length <= 2) return await handleMcp(req, res, parts[1] ?? null);

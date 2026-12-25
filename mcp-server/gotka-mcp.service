@@ -9,8 +9,6 @@ Wants=network-online.target
 User=gotka
 WorkingDirectory=/home/gotka/gotech
 EnvironmentFile=/home/gotka/gotka-mcp.env
-ExecStartPre=/bin/sh -c 'echo "GIT_COMMIT=$(git -C /home/gotka/gotech rev-parse --short HEAD)" > /home/gotka/gotka-mcp.commit'
-EnvironmentFile=-/home/gotka/gotka-mcp.commit
 ExecStart=/usr/bin/npx tsx mcp-server/server.ts
 Restart=always
 RestartSec=5
