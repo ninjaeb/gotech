@@ -27,7 +27,8 @@
     "remove-contacts-with-invalid-email": "tsx scripts/remove-contacts-with-invalid-email.ts",
     "remove-contacts-with-invalid-phone": "tsx scripts/remove-contacts-with-invalid-phone.ts",
     "remove-contacts-without-company": "tsx scripts/remove-contacts-without-company.ts",
-    "remove-companies-without-contacts": "tsx scripts/remove-companies-without-contacts.ts"
+    "remove-companies-without-contacts": "tsx scripts/remove-companies-without-contacts.ts",
+    "mcp-server": "tsx mcp-server/server.ts"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "^7.9.1",

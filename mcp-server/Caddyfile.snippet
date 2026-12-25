@@ -1,0 +1,11 @@
+
+# Gotka CRM connector (mcp-server/ in ninjaeb/gotech). Appended to
+# /etc/caddy/Caddyfile; see mcp-server/README.md step 7. Caddy gets the
+# HTTPS certificate by itself. Keep the DNS record DNS-only (not proxied),
+# so no bot check sits in front of it.
+mcp.gotka.com {
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy 127.0.0.1:8787
+}

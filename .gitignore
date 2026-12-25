@@ -65,3 +65,4 @@ next-env.d.ts
 # matters if Application root is the Git checkout" caveat as above: if it
 # isn't, these just live outside the checkout entirely and this is a no-op.
 /public/uploads/
+mcp-server/deploy.log
