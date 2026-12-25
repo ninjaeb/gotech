@@ -171,8 +171,12 @@ no deploy key to pull.
 
 ### 9. Switch the connector in Claude
 
-In Claude's connector settings, change the Gotka CRM connector's URL to
-`https://mcp.gotka.com/mcp/<MCP_ACCESS_TOKEN from step 5>`.
+In Claude's connector settings, add a custom connector with the URL
+`https://mcp.gotka.com/mcp/<MCP_ACCESS_TOKEN from step 5>`: `/mcp/` appears
+once, followed by the 64-character token alone (no `MCP_ACCESS_TOKEN=`, no
+quote marks). Choose no sign-in (OAuth) and leave extra headers empty; the
+token in the URL is the authentication. An existing connector's URL may not
+be editable, in which case remove it and add a new one.
 
 Once that works, the CRM's own built-in route can be switched off by
 removing `MCP_ACCESS_TOKEN` from the CRM's environment in cPanel.
