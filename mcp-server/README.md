@@ -23,8 +23,8 @@ for the GitHub auto-deploy webhook.
 
 ## Setup
 
-These steps assume an Ubuntu VPS (Hostinger's default) and the subdomain
-`mcp.gotka.com`. Replace it with yours throughout.
+These steps assume an Ubuntu VPS (Hostinger's default), Caddy in front for
+HTTPS, and the subdomain `mcp.gotka.com`. Replace it with yours throughout.
 
 ### 1. Let the VPS reach the CRM's database
 
@@ -43,19 +43,44 @@ These steps assume an Ubuntu VPS (Hostinger's default) and the subdomain
 ### 2. Point a subdomain at the VPS
 
 In the DNS for gotka.com (cPanel → **Zone Editor**, or wherever the domain's
-DNS is), add an **A record**: name `mcp`, value the VPS's IP address.
+DNS is), add an **A record**: name `mcp`, value the VPS's IP address. If the
+DNS is on Cloudflare, set it to **DNS only** (grey cloud), not proxied.
 
 ### 3. Install what the server needs
+
+These steps use **Caddy** as the web server in front of the connector, for
+HTTPS. If Caddy already runs on the VPS (`systemctl status caddy`), keep
+it: step 7 only adds one block to its config. Don't install nginx alongside
+it, since both want ports 80 and 443.
 
 As root on the VPS (hPanel → **Browser terminal**, or SSH):
 
 ```
-apt update && apt install -y git nginx certbot python3-certbot-nginx
+apt update && apt install -y git
+node -v
+```
+
+If `node -v` prints v20 or newer, skip the next two lines. Otherwise:
+
+```
 curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
 apt install -y nodejs
-ufw allow OpenSSH && ufw allow 'Nginx Full' && ufw --force enable
+```
+
+Then check that the connector's port, 8787, is free (no output means
+free), and add the user it runs as:
+
+```
+ss -ltnp | grep ':8787 '
 adduser --disabled-password --gecos "" gotka
 ```
+
+If 8787 is taken, pick another free port and use it for `PORT` in step 5
+and in the Caddy block in step 7.
+
+Only if Caddy isn't installed yet: install it from caddyserver.com's
+Debian/Ubuntu instructions, and open the firewall for it if ufw is on
+(`ufw allow 80,443/tcp`).
 
 ### 4. Get the code
 
@@ -66,6 +91,10 @@ cd gotech
 npm ci
 exit
 ```
+
+To try a version before it's merged, clone the pull request's branch in
+place of `claude/crm-system-nzd2au`, and use that branch for
+`DEPLOY_BRANCH` in step 5 too.
 
 ### 5. Add the settings file
 
@@ -100,16 +129,30 @@ The last line should print `{"ok":true,...}`. If not, `journalctl -u
 gotka-mcp -n 50` shows why. The sudoers line lets the auto-deploy restart
 this one service and nothing else.
 
-### 7. Add HTTPS
+### 7. Add HTTPS with Caddy
+
+The DNS record from step 2 must be **DNS-only** (on Cloudflare, the grey
+cloud, not orange), so Caddy can get the certificate and no bot check sits
+in front of the connector.
 
 ```
-cp /home/gotka/gotech/mcp-server/nginx.conf /etc/nginx/sites-available/gotka-mcp
-ln -s /etc/nginx/sites-available/gotka-mcp /etc/nginx/sites-enabled/
-nginx -t && systemctl reload nginx
-certbot --nginx -d mcp.gotka.com
+cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-$(date +%F)
+cat /home/gotka/gotech/mcp-server/Caddyfile.snippet >> /etc/caddy/Caddyfile
+caddy fmt --overwrite /etc/caddy/Caddyfile
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+systemctl reload caddy
 ```
 
-Then `https://mcp.gotka.com/health` should load in a browser.
+This only adds a `mcp.gotka.com` block at the end and leaves every other
+site in the file as it is. If `caddy validate` complains only about a
+missing API token for another site (a Caddy built with a DNS plugin reads
+it from its service's environment), `systemctl reload caddy` still checks
+the config with that environment and keeps the old config if anything is
+wrong. If the reload fails, put the backup back with
+`cp /etc/caddy/Caddyfile.bak-<date> /etc/caddy/Caddyfile` and reload again.
+
+Then `https://mcp.gotka.com/health` should load in a browser (the first
+visit can take a few seconds while Caddy gets the certificate).
 
 ### 8. GitHub auto-deploy
 
