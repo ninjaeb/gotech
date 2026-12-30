@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/base-path";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Copy, ExternalLink, FilePlus2, Mail, MessageCircle, Pencil, Receipt, Trash2 } from "lucide-react";
@@ -197,7 +198,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
                       <Mail className="h-4 w-4" />
                       Email
                     </a>
-                    <a href={`/q/${quote.shareKey}`} target="_blank" rel="noopener noreferrer" className={buttonClasses("secondary", "sm")}>
+                    <a href={withBasePath(`/q/${quote.shareKey}`)} target="_blank" rel="noopener noreferrer" className={buttonClasses("secondary", "sm")}>
                       <ExternalLink className="h-4 w-4" />
                       Preview
                     </a>

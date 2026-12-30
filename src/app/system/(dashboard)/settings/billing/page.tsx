@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/base-path";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getBillingSettings } from "@/lib/settings";
@@ -18,7 +19,7 @@ export default async function BillingSettingsPage() {
     db.documentSequence.findMany({ select: { key: true, nextNumber: true } }),
   ]);
   const next = (key: string) => sequences.find((s) => s.key === key)?.nextNumber ?? 1;
-  const logoUrl = logo ? `/api/settings/logo?v=${logo.updatedAt.getTime()}` : null;
+  const logoUrl = logo ? withBasePath(`/api/settings/logo?v=${logo.updatedAt.getTime()}`) : null;
 
   return (
     <div className="space-y-6">

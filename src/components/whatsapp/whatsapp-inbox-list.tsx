@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/lib/base-path";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
@@ -48,7 +49,7 @@ export function WhatsAppInboxList({ initialConversations }: { initialConversatio
       if (inFlight) return;
       inFlight = true;
       try {
-        const res = await fetch("/api/whatsapp/conversations", { cache: "no-store" });
+        const res = await fetch(withBasePath("/api/whatsapp/conversations"), { cache: "no-store" });
         if (!res.ok || cancelled) return;
         const data: { conversations: ConversationSummary[] } = await res.json();
         if (cancelled) return;

@@ -232,9 +232,18 @@ if (!dev) {
 
 const app = next({ dev });
 const handle = app.getRequestHandler();
+const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || "").trim().replace(/\/+$/, "");
 
 app.prepare().then(() => {
   createServer((req, res) => {
+    // A staging copy runs under a sub-path (NEXT_PUBLIC_BASE_PATH, e.g.
+    // /staging — see src/lib/base-path.ts) as its own cPanel Node app.
+    // Depending on the host, Passenger/LiteSpeed either passes that prefix
+    // through or strips it; Next expects it, so put it back when missing.
+    // No-op on the live CRM, where the variable is unset.
+    if (basePath && req.url && req.url !== basePath && !req.url.startsWith(`${basePath}/`) && !req.url.startsWith(`${basePath}?`)) {
+      req.url = `${basePath}${req.url === "/" ? "" : req.url}`;
+    }
     handle(req, res);
   }).listen(port, () => {
     console.log(

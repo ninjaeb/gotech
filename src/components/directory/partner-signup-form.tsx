@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/lib/base-path";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { signUpPartner, type PartnerSignupState } from "@/app/actions/partner-signup";
@@ -44,7 +45,7 @@ export function PartnerSignupForm({
 
       {googleEnabled && (
         <>
-          <form action="/api/auth/google" method="POST" className="mt-6">
+          <form action={withBasePath("/api/auth/google")} method="POST" className="mt-6">
             <input type="hidden" name="companyName" value={companyName} />
             <input type="hidden" name="contactName" value={contactName} />
             <input type="hidden" name="phone" value={phone} />

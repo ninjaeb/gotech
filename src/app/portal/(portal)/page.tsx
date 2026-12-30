@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/base-path";
 import Link from "next/link";
 import { FileText, FolderKanban, Receipt } from "lucide-react";
 import { db } from "@/lib/db";
@@ -105,7 +106,7 @@ export default async function PortalDashboardPage() {
               {quotes.map((quote) => (
                 <li key={quote.id}>
                   <Link
-                    href={`/q/${quote.shareToken ?? quote.id}`}
+                    href={withBasePath(`/q/${quote.shareToken ?? quote.id}`)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-indigo-600"

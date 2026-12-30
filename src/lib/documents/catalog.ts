@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/base-path";
 import "server-only";
 
 import { db } from "@/lib/db";
@@ -45,5 +46,5 @@ export async function loadQuoteContacts(deal: { contactId: string | null; compan
 
 export async function loadBusinessLogoUrl(): Promise<string | null> {
   const logo = await db.businessLogo.findUnique({ where: { id: "singleton" }, select: { updatedAt: true } });
-  return logo ? `/api/settings/logo?v=${logo.updatedAt.getTime()}` : null;
+  return logo ? withBasePath(`/api/settings/logo?v=${logo.updatedAt.getTime()}`) : null;
 }

@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/base-path";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -88,7 +89,7 @@ export async function DirectoryChrome({
             {/* Below sm the wordmark beside it is hidden, so this alt is
                 the whole link's name there; from sm up the two together
                 read "Gotka Business Directory". */}
-            <img src="/icon-192.png" alt="Gotka" className="h-8 w-8 shrink-0" />
+            <img src={withBasePath("/icon-192.png")} alt="Gotka" className="h-8 w-8 shrink-0" />
             {/* "Gotka" only ever showed the wordmark, not what this page
                 actually is — dropped entirely on mobile to save space
                 (the icon alone is enough there), and replaced with the

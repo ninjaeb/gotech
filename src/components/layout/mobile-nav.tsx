@@ -1,10 +1,12 @@
 "use client";
 
+import { withBasePath } from "@/lib/base-path";
 import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Banknote,
+  ReceiptText,
   Building2,
   CheckSquare,
   FolderKanban,
@@ -45,6 +47,7 @@ const NAV_ITEMS = [
   { href: "/system/leaderboard", label: "Leaderboard", icon: Trophy, roles: ["ADMIN", "SALES"], iconColor: "text-amber-400" },
   { href: "/system/referrals", label: "Referrals", icon: Handshake, roles: ["ADMIN"], iconColor: "text-teal-400" },
   { href: "/system/payables", label: "Payables", icon: Banknote, roles: ["ADMIN"], iconColor: "text-lime-400" },
+  { href: "/system/payment-vouchers", label: "Payment vouchers", icon: ReceiptText, roles: ["ADMIN"], iconColor: "text-emerald-400" },
   { href: "/system/profit", label: "Profit", icon: PiggyBank, roles: ["ADMIN"], iconColor: "text-green-400" },
   { href: "/system/settings", label: "Settings", icon: Settings, roles: null, iconColor: "text-slate-400" },
 ];
@@ -86,7 +89,7 @@ export function MobileNav({
         >
           <Menu className="h-5 w-5" />
         </button>
-        <img src="/icon-192.png" alt="" className="h-6 w-6 shrink-0" />
+        <img src={withBasePath("/icon-192.png")} alt="" className="h-6 w-6 shrink-0" />
         <span className="truncate text-sm font-semibold text-slate-100">Gotka CRM</span>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <NotificationBell notifications={notifications} unreadCount={unreadNotificationCount} />
@@ -104,7 +107,7 @@ export function MobileNav({
           <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
           <div className="relative flex h-full w-72 max-w-[85vw] flex-col bg-slate-950 shadow-xl">
             <div className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-800 px-4">
-              <img src="/icon-192.png" alt="" className="h-7 w-7 shrink-0" />
+              <img src={withBasePath("/icon-192.png")} alt="" className="h-7 w-7 shrink-0" />
               <span className="text-sm font-semibold text-slate-100">Gotka CRM</span>
               <button
                 type="button"

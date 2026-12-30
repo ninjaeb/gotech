@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/lib/base-path";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { AlertCircle, Bold, Check, CheckCheck, Code, Italic, Paperclip, Send, Strikethrough, X } from "lucide-react";
 import { sendWhatsAppToContact, markWhatsAppThreadRead } from "@/app/actions/whatsapp-send";
@@ -156,7 +157,7 @@ export function WhatsAppThread({
       if (inFlight) return;
       inFlight = true;
       try {
-        const res = await fetch(`/api/whatsapp/thread/${contactId}`, { cache: "no-store" });
+        const res = await fetch(withBasePath(`/api/whatsapp/thread/${contactId}`), { cache: "no-store" });
         if (!res.ok || cancelled) return;
         const data: { messages: ThreadMessage[] } = await res.json();
         if (cancelled) return;

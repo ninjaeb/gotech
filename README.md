@@ -87,6 +87,8 @@ This creates the schema and generates the Prisma Client into `src/generated/pris
 
 > Prisma Client is generated to `src/generated/prisma` (not `node_modules`) and is gitignored. Run `npx prisma generate` again any time the schema changes without running a migration.
 
+
+**Setting up a brand-new, empty database** (a staging copy, a new dev machine)? Run `npm run setup-fresh-database` instead of `npx prisma migrate deploy` the first time. One older migration (`20260911083105_invoicing_phase_1b`) is dated before the migration that creates a table it changes, so a from-scratch `migrate deploy` stops on it with "Table 'DocumentEvent' doesn't exist". The script applies the same migration files in the order that works and leaves the database with the same migration history as production, so every later `migrate deploy` works as usual. It refuses to run on a database that already has tables. An existing database, including production, never needs it. The migrations use MariaDB syntax, so use MariaDB (cPanel's MySQL databases are MariaDB), not MySQL 8.
 ### 4. Seed your first login (and sample data)
 
 ```bash
@@ -459,6 +461,17 @@ The app ships with everything needed for cPanel's **Setup Node.js App** tool (Ph
 No native binaries to worry about: Prisma 7's driver-adapter architecture (`@prisma/adapter-mariadb`, already configured in `src/lib/db.ts`) talks to MySQL through a pure JS/WASM query engine instead of a platform-specific compiled binary, which tends to be the main source of pain on shared hosting.
 
 To redeploy after future changes: push to the branch cPanel's Git Version Control tracks, click *Deploy HEAD Commit* again, re-run *NPM Install* if dependencies changed, run `npx prisma migrate deploy` if the schema changed, then restart the app — `server.js` rebuilds from the new source on every start, so there's no `.next` folder to manually clear. Or skip all of that by hand — see *Auto-deploy from GitHub* below.
+
+### Staging copy at a sub-path (crm.gotka.com/staging)
+
+A second cPanel Node app can run a test copy of the CRM under a folder of the live domain instead of its own subdomain:
+
+- **Set `NEXT_PUBLIC_BASE_PATH=/staging`** in that app's environment variables (with its own `DATABASE_URL`, a different `SESSION_SECRET` and `DEPLOY_WEBHOOK_SECRET`, `DEPLOY_BRANCH=staging` and `SITE_URL=https://crm.gotka.com/staging`). Next builds every link, asset and redirect under `/staging` (`src/lib/base-path.ts`); `server.js` puts the prefix back if the host strips it.
+- **Gated and unindexed:** with a base path set, every page needs a staff login except `/api/deploy/webhook` and `/api/health`, and every response carries `X-Robots-Tag: noindex, nofollow`.
+- **Its own cookies:** session cookies get a `__staging` suffix and the `/staging` path, so signing in to staging never signs you out of the live CRM.
+- **Its own empty database:** run `npm run setup-fresh-database` once (it refuses a database that already has tables), then, with `ADMIN_EMAIL` (and optionally `ADMIN_NAME`) set, `npm run create-first-admin` for the first login (it refuses a database that already has users, and prints a one-time password). Both run from the Node app screen's *Run JS script*. Don't copy the live database: it holds real contacts and WhatsApp/email settings, so a test could message real people.
+- **Auto-deploy:** a second GitHub webhook pointing at `https://crm.gotka.com/staging/api/deploy/webhook` with the staging app's own secret. Pushes to `staging` deploy there; the live webhook ignores them.
+- Its Application root must be a folder **outside** the live app's root (e.g. `crm-staging`), so the live build never picks up its files.
 
 ### Auto-deploy from GitHub (optional)
 

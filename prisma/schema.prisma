@@ -84,6 +84,11 @@ enum PayableStatus {
   VOID
 }
 
+enum PaymentVoucherStatus {
+  ISSUED
+  VOID
+}
+
 enum FreelancerStageKind {
   DEPOSIT
   MIDPOINT
@@ -131,13 +136,14 @@ enum LifecycleStage {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  passwordHash String
-  title        String?
-  role         Role     @default(ADMIN)
-  createdAt    DateTime @default(now())
+  id                     String           @id @default(cuid())
+  paymentVouchersCreated PaymentVoucher[]
+  name                   String
+  email                  String           @unique
+  passwordHash           String
+  title                  String?
+  role                   Role             @default(ADMIN)
+  createdAt              DateTime         @default(now())
 
   // Billing rate for cost-tracking on projects (cost = logged hours × this
   // rate). Optional — projects with unrated contributors just report those
@@ -547,29 +553,30 @@ model CompanyResource {
 }
 
 model Contact {
-  id        String   @id @default(cuid())
-  firstName String
-  lastName  String?
-  email     String?
-  phone     String?
-  title     String?
-  notes     String?  @db.Text
+  id                   String           @id @default(cuid())
+  paymentVouchers      PaymentVoucher[]
+  firstName            String
+  lastName             String?
+  email                String?
+  phone                String?
+  title                String?
+  notes                String?          @db.Text
   // Stored as a data: URL (base64), not a file path — this app's cPanel
   // deploy copies public/ on every deploy and the git checkout can double
   // as the live app directory, both of which make filesystem-persisted
   // uploads fragile. Keeping the photo in the same row as everything else
   // sidesteps that entirely. @db.LongText because a base64-encoded image
   // comfortably exceeds the default column's size.
-  photoUrl  String?  @db.LongText
+  photoUrl             String?          @db.LongText
   // The business card itself (front/back), captured by the business-card
   // scanner (src/app/actions/scan-business-card.ts) alongside the text it
   // reads off the card — same data: URL storage as photoUrl above, and for
   // the same reason. Back is optional (most cards are scanned front-only);
   // front is only set once a scan actually produced one, never required.
-  businessCardFrontUrl String? @db.LongText
-  businessCardBackUrl  String? @db.LongText
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  businessCardFrontUrl String?          @db.LongText
+  businessCardBackUrl  String?          @db.LongText
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
 
   // Null (not a default like SUBSCRIBER) means genuinely unclassified —
   // most existing contacts predate this field. Auto-set to LEAD by the
@@ -1052,7 +1059,8 @@ model Freelancer {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  payables Payable[]
+  payables        Payable[]
+  paymentVouchers PaymentVoucher[]
 
   @@index([archivedAt])
 }
@@ -2461,20 +2469,20 @@ model PartnerCompany {
 }
 
 model PartnerContact {
-  id        String   @id @default(cuid())
-  firstName String
-  lastName  String?
-  email     String?
-  phone     String?
-  title     String?
-  notes     String?  @db.Text
+  id                   String   @id @default(cuid())
+  firstName            String
+  lastName             String?
+  email                String?
+  phone                String?
+  title                String?
+  notes                String?  @db.Text
   // Same data: URL storage, same optional-back reasoning, as
   // Contact.businessCardFrontUrl/businessCardBackUrl above — see that
   // field's comment.
-  businessCardFrontUrl String? @db.LongText
-  businessCardBackUrl  String? @db.LongText
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  businessCardFrontUrl String?  @db.LongText
+  businessCardBackUrl  String?  @db.LongText
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 
   partner   User   @relation(fields: [partnerId], references: [id], onDelete: Cascade)
   partnerId String
@@ -2657,4 +2665,82 @@ model DocumentEvent {
   @@index([invoiceId])
   @@index([actorId])
   @@index([createdAt])
+}
+
+// A payment voucher: Gotka's own record of a payout to a contractor (CTO,
+// developer, sales) for its accounts. Numbered PV-YYYY-NNN per calendar year
+// from DocumentSequence (key "PV-YYYY"), allocated inside the issuing
+// transaction, so a number is never skipped or reused. There is no delete:
+// a mistaken voucher is voided, keeping its number and a reason. Payee
+// fields are a snapshot at issue time; contactId/freelancerId only link back
+// to the CRM record they were filled from.
+model PaymentVoucher {
+  id                   String               @id @default(cuid())
+  number               String               @unique
+  status               PaymentVoucherStatus @default(ISSUED)
+  voucherDate          DateTime             @db.Date
+  payeeName            String
+  payeeIcNo            String?
+  payeeRole            String?
+  payeeBankName        String?
+  payeeBankAccountNo   String?
+  payeeBankAccountName String?
+  paymentMethod        String               @default("Bank transfer")
+  transferDate         DateTime?            @db.Date
+  bankReference        String?
+  total                Decimal              @db.Decimal(12, 2)
+  notes                String?              @db.Text
+  voidReason           String?              @db.Text
+  voidedAt             DateTime?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  contact      Contact?    @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  contactId    String?
+  freelancer   Freelancer? @relation(fields: [freelancerId], references: [id], onDelete: SetNull)
+  freelancerId String?
+  createdBy    User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdById  String?
+
+  items       PaymentVoucherItem[]
+  attachments PaymentVoucherAttachment[]
+
+  @@index([voucherDate])
+  @@index([payeeName])
+  @@index([status])
+  @@index([contactId])
+  @@index([freelancerId])
+  @@index([createdById])
+}
+
+model PaymentVoucherItem {
+  id              String  @id @default(cuid())
+  position        Int
+  description     String  @db.Text
+  projectOrClient String?
+  amount          Decimal @db.Decimal(12, 2)
+
+  voucher   PaymentVoucher @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  voucherId String
+
+  @@index([voucherId])
+  @@index([projectOrClient])
+}
+
+// A bank slip or the contractor's invoice — stored base64 in the database,
+// same as Attachment (no durable filesystem on the cPanel host, and nothing
+// under the web root), served only to admins via
+// /api/payment-vouchers/attachments/[id].
+model PaymentVoucherAttachment {
+  id        String   @id @default(cuid())
+  fileName  String
+  mimeType  String
+  size      Int
+  data      String   @db.LongText
+  createdAt DateTime @default(now())
+
+  voucher   PaymentVoucher @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  voucherId String
+
+  @@index([voucherId])
 }

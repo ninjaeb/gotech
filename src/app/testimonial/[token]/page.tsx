@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/base-path";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { isAiConfigured } from "@/lib/ai/client";
@@ -27,7 +28,7 @@ export default async function PublicTestimonialPage({
     <div className="min-h-full bg-slate-50 px-4 py-12 dark:bg-neutral-950">
       <div className="mx-auto w-full max-w-md">
         <div className="mb-6 flex items-center justify-center gap-2">
-          <img src="/icon-192.png" alt="" className="h-9 w-9 shrink-0" />
+          <img src={withBasePath("/icon-192.png")} alt="" className="h-9 w-9 shrink-0" />
           <span className="text-lg font-semibold text-slate-900 dark:text-slate-100">Gotka</span>
         </div>
 

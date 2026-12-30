@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/lib/base-path";
 import { useActionState } from "react";
 import { login } from "@/app/actions/auth";
 import { Card, CardBody } from "@/components/ui/card";
@@ -13,7 +14,7 @@ export default function LoginPage() {
     <div className="flex min-h-full items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-2">
-          <img src="/icon-192.png" alt="" className="h-10 w-10 shrink-0" />
+          <img src={withBasePath("/icon-192.png")} alt="" className="h-10 w-10 shrink-0" />
           <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
             Gotka CRM
           </h1>

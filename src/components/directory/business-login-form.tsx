@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/lib/base-path";
 import Link from "next/link";
 import { useActionState } from "react";
 import { businessLogin } from "@/app/actions/auth";
@@ -43,7 +44,7 @@ export function BusinessLoginForm({
 
       {googleEnabled && (
         <>
-          <form action="/api/auth/google" method="POST" className="mt-6">
+          <form action={withBasePath("/api/auth/google")} method="POST" className="mt-6">
             <input type="hidden" name="returnTo" value="login" />
             <button type="submit" className={buttonClasses("secondary", "md", "w-full")}>
               <GoogleIcon className="h-4 w-4" />

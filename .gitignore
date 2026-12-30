@@ -66,3 +66,7 @@ next-env.d.ts
 # isn't, these just live outside the checkout entirely and this is a no-op.
 /public/uploads/
 mcp-server/deploy.log
+
+# cPanel puts a second Node app's Passenger .htaccess in a sub-folder of the
+# domain's document root (the staging copy at crm.gotka.com/staging).
+/staging/

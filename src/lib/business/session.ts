@@ -3,8 +3,9 @@ import "server-only";
 import { hkdfSync } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { COOKIE_PATH, cookieName } from "@/lib/base-path";
 
-const COOKIE_NAME = "business_session";
+const COOKIE_NAME = cookieName("business_session");
 const SESSION_DURATION = "30d";
 
 // A distinct cookie AND a distinct signing key from the staff session
@@ -57,13 +58,13 @@ export async function createBusinessSession(userId: string) {
     // reads this cookie too (to offer "My business" instead of "Login" in
     // its nav menu), same reasoning path: "/" already applies to
     // portal_session despite being portal-scoped.
-    path: "/",
+    path: COOKIE_PATH,
   });
 }
 
 export async function deleteBusinessSession() {
   const cookieStore = await cookies();
-  cookieStore.delete(COOKIE_NAME);
+  cookieStore.delete({ name: COOKIE_NAME, path: COOKIE_PATH });
 }
 
 export async function getBusinessSessionPayload(): Promise<BusinessSessionPayload | null> {

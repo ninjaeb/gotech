@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/base-path";
 import { db } from "@/lib/db";
 import { AcceptInviteForm } from "@/components/portal/accept-invite-form";
 import { Card, CardBody } from "@/components/ui/card";
@@ -19,7 +20,7 @@ export default async function AcceptInvitePage({
     <div className="flex min-h-full items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-2">
-          <img src="/icon-192.png" alt="" className="h-10 w-10 shrink-0" />
+          <img src={withBasePath("/icon-192.png")} alt="" className="h-10 w-10 shrink-0" />
           <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
             {valid ? "Set your password" : "Invite not found"}
           </h1>

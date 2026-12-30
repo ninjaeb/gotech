@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/base-path";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -114,7 +115,7 @@ export default async function ContactDetailPage({
         }
         actions={
           <>
-            <a href={`/api/contacts/${contact.id}/vcard`} className={buttonClasses("secondary")}>
+            <a href={withBasePath(`/api/contacts/${contact.id}/vcard`)} className={buttonClasses("secondary")}>
               <Smartphone className="h-4 w-4" />
               Save to phone
             </a>
