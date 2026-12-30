@@ -2,8 +2,9 @@ import "server-only";
 
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { COOKIE_PATH, cookieName } from "@/lib/base-path";
 
-const COOKIE_NAME = "system_session";
+const COOKIE_NAME = cookieName("system_session");
 const SESSION_DURATION = "30d";
 
 function getSecretKey() {
@@ -44,13 +45,13 @@ export async function createSession(userId: string) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     maxAge: 30 * 24 * 60 * 60,
-    path: "/",
+    path: COOKIE_PATH,
   });
 }
 
 export async function deleteSession() {
   const cookieStore = await cookies();
-  cookieStore.delete(COOKIE_NAME);
+  cookieStore.delete({ name: COOKIE_NAME, path: COOKIE_PATH });
 }
 
 export async function getSessionPayload(): Promise<SessionPayload | null> {

@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/base-path";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink, Mail, MessageCircle, Pencil, Trash2 } from "lucide-react";
@@ -133,7 +134,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
                       <Mail className="h-4 w-4" />
                       Email
                     </a>
-                    <a href={`/i/${invoice.shareKey}`} target="_blank" rel="noopener noreferrer" className={buttonClasses("secondary", "sm")}>
+                    <a href={withBasePath(`/i/${invoice.shareKey}`)} target="_blank" rel="noopener noreferrer" className={buttonClasses("secondary", "sm")}>
                       <ExternalLink className="h-4 w-4" />
                       Preview
                     </a>

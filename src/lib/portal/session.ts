@@ -3,8 +3,9 @@ import "server-only";
 import { hkdfSync } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { COOKIE_PATH, cookieName } from "@/lib/base-path";
 
-const COOKIE_NAME = "portal_session";
+const COOKIE_NAME = cookieName("portal_session");
 const SESSION_DURATION = "30d";
 
 // A distinct cookie AND a distinct signing key from the internal staff
@@ -53,13 +54,13 @@ export async function createPortalSession(clientUserId: string) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     maxAge: 30 * 24 * 60 * 60,
-    path: "/",
+    path: COOKIE_PATH,
   });
 }
 
 export async function deletePortalSession() {
   const cookieStore = await cookies();
-  cookieStore.delete(COOKIE_NAME);
+  cookieStore.delete({ name: COOKIE_NAME, path: COOKIE_PATH });
 }
 
 export async function getPortalSessionPayload(): Promise<PortalSessionPayload | null> {

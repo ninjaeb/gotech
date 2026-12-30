@@ -19,7 +19,13 @@ function turbopackRoot(): string | undefined {
 
 const root = turbopackRoot();
 
+// A staging copy served under a sub-path of the live domain
+// (crm.gotka.com/staging) — see src/lib/base-path.ts. Unset on the live CRM.
+const basePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").trim().replace(/\/+$/, "");
+const isStaging = basePath !== "" || process.env.NEXT_PUBLIC_APP_ENV === "staging";
+
 const nextConfig: NextConfig = {
+  ...(basePath ? { basePath } : {}),
   async rewrites() {
     return [
       {
@@ -34,6 +40,8 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      // Keep a staging copy out of every search engine, page and asset alike.
+      ...(isStaging ? [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }] : []),
       {
         // These embeddable widget scripts (public/embed/*.js) get linked
         // directly from other companies' websites — unlike everything

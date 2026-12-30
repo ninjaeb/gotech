@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/lib/base-path";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 
@@ -20,7 +21,7 @@ export function NotificationPoller({ initialLatestCreatedAt }: { initialLatestCr
 
     async function poll() {
       try {
-        const res = await fetch(`/api/notifications/poll?since=${encodeURIComponent(cursorRef.current)}`, {
+        const res = await fetch(withBasePath(`/api/notifications/poll?since=${encodeURIComponent(cursorRef.current)}`), {
           cache: "no-store",
         });
         if (!res.ok) return;

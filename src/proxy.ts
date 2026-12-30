@@ -3,10 +3,30 @@ import { decrypt } from "@/lib/auth/session";
 import { decryptPortalSession } from "@/lib/portal/session";
 import { decryptBusinessSession } from "@/lib/business/session";
 import { DIRECTORY_LOCALE_HEADER, directoryLocaleFromPathname } from "@/lib/directory-locale-header";
+import { IS_STAGING, cookieName } from "@/lib/base-path";
 
 // Routes logged-out visitors can reach at all. /business-portal/login is
 // handled entirely separately, in proxyBusinessRoute below, since it
 // checks a different cookie.
+// NextResponse.redirect(new URL(path, request.url)) would drop the app's
+// basePath (crm.gotka.com/staging) — request.nextUrl already carries it, so
+// clone that and swap only the path. With no basePath this builds exactly the
+// same URL the old `new URL(path, request.url)` did.
+function redirectUrl(request: NextRequest, path: string) {
+  const url = request.nextUrl.clone();
+  const [pathname, search] = path.split("?");
+  url.pathname = pathname;
+  url.search = search ? `?${search}` : "";
+  return url;
+}
+
+// On a staging copy only these stay reachable without a staff login: the
+// login page itself, GitHub's deploy webhook (its own signature check
+// authenticates it) and the health probe the deploy script polls. Everything
+// else — the public directory, portals, share links — needs a signed-in staff
+// member, so the test copy is never browsable by the public.
+const STAGING_PUBLIC_PREFIXES = ["/api/deploy/webhook", "/api/health"];
+
 const AUTH_ONLY_PUBLIC_ROUTES = ["/system/login"];
 // Routes that stay public even for a logged-in user — e.g. a shared quote
 // link, which staff previewing it shouldn't get bounced away from.
@@ -98,14 +118,14 @@ const PORTAL_ALWAYS_PUBLIC_PREFIXES = ["/portal/accept-invite/"];
 async function proxyPortalRoute(request: NextRequest, pathname: string) {
   const isAuthOnlyPublic = PORTAL_AUTH_ONLY_PUBLIC_ROUTES.includes(pathname);
   const isAlwaysPublic = PORTAL_ALWAYS_PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
-  const session = await decryptPortalSession(request.cookies.get("portal_session")?.value);
+  const session = await decryptPortalSession(request.cookies.get(cookieName("portal_session"))?.value);
 
   if (!isAuthOnlyPublic && !isAlwaysPublic && !session?.clientUserId) {
-    return NextResponse.redirect(new URL("/portal/login", request.url));
+    return NextResponse.redirect(redirectUrl(request, "/portal/login"));
   }
 
   if (isAuthOnlyPublic && session?.clientUserId) {
-    return NextResponse.redirect(new URL("/portal", request.url));
+    return NextResponse.redirect(redirectUrl(request, "/portal"));
   }
 
   return NextResponse.next();
@@ -139,10 +159,10 @@ const BUSINESS_AUTH_ONLY_PUBLIC_ROUTES = ["/business-portal/login"];
 // the dashboard.
 async function proxyBusinessRoute(request: NextRequest, pathname: string) {
   const isAuthOnlyPublic = BUSINESS_AUTH_ONLY_PUBLIC_ROUTES.includes(pathname);
-  const session = await decryptBusinessSession(request.cookies.get("business_session")?.value);
+  const session = await decryptBusinessSession(request.cookies.get(cookieName("business_session"))?.value);
 
   if (!isAuthOnlyPublic && !session?.userId) {
-    return NextResponse.redirect(new URL("/business-portal/login", request.url));
+    return NextResponse.redirect(redirectUrl(request, "/business-portal/login"));
   }
 
   return NextResponse.next();
@@ -183,6 +203,20 @@ function withDirectoryLocaleHeader(request: NextRequest, pathname: string) {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  if (IS_STAGING) {
+    const isStagingPublic = STAGING_PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+    const isLogin = AUTH_ONLY_PUBLIC_ROUTES.includes(pathname);
+    if (!isStagingPublic) {
+      const session = await decrypt(request.cookies.get(cookieName("system_session"))?.value);
+      if (!session?.userId && !isLogin) {
+        return NextResponse.redirect(redirectUrl(request, "/system/login"));
+      }
+      if (session?.userId && isLogin) {
+        return NextResponse.redirect(redirectUrl(request, "/system"));
+      }
+    }
+  }
+
   // The public business directory is the site's front door now — the CRM
   // itself lives at /system (see below), so a bare "/" has nothing of its
   // own to render and always hands off to the directory instead. Resolved
@@ -192,7 +226,7 @@ export async function proxy(request: NextRequest) {
   // NextRequest in middleware) rather than bouncing through the bare
   // /directory redirect stub (src/app/directory/page.tsx) a second time.
   if (pathname === "/") {
-    return NextResponse.redirect(new URL(`/${resolveDirectoryLocaleFromRequest(request)}/business`, request.url));
+    return NextResponse.redirect(redirectUrl(request, `/${resolveDirectoryLocaleFromRequest(request)}/business`));
   }
 
   // A bare locale (/en, /zh, /ms) has no page of its own — without this it
@@ -201,7 +235,7 @@ export async function proxy(request: NextRequest) {
   // CRM's sign-in form. Permanent, since the answer never changes.
   const bareLocale = /^\/(en|zh|ms)\/?$/.exec(pathname)?.[1];
   if (bareLocale) {
-    return NextResponse.redirect(new URL(`/${bareLocale}/business`, request.url), 308);
+    return NextResponse.redirect(redirectUrl(request, `/${bareLocale}/business`), 308);
   }
 
   if (pathname === "/portal" || pathname.startsWith("/portal/")) {
@@ -215,14 +249,14 @@ export async function proxy(request: NextRequest) {
   const isAuthOnlyPublic = AUTH_ONLY_PUBLIC_ROUTES.includes(pathname);
   const isAlwaysPublic = ALWAYS_PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
   const isPublicRoute = isAuthOnlyPublic || isAlwaysPublic;
-  const session = await decrypt(request.cookies.get("system_session")?.value);
+  const session = await decrypt(request.cookies.get(cookieName("system_session"))?.value);
 
   if (!isPublicRoute && !session?.userId) {
-    return NextResponse.redirect(new URL("/system/login", request.url));
+    return NextResponse.redirect(redirectUrl(request, "/system/login"));
   }
 
   if (isAuthOnlyPublic && session?.userId) {
-    return NextResponse.redirect(new URL("/system", request.url));
+    return NextResponse.redirect(redirectUrl(request, "/system"));
   }
 
   return withDirectoryLocaleHeader(request, pathname);

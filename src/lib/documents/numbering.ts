@@ -4,7 +4,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { formatDocumentNumber } from "@/lib/documents/numbering-format";
 
-export type SequenceKey = "QUOTE" | "INVOICE";
+export type SequenceKey = "QUOTE" | "INVOICE" | `PV-${number}`;
 
 // Rows are pre-seeded by migration, but a fresh install (or a stream added
 // later) must never hit the allocator without one — createMany with

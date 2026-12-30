@@ -462,6 +462,17 @@ No native binaries to worry about: Prisma 7's driver-adapter architecture (`@pri
 
 To redeploy after future changes: push to the branch cPanel's Git Version Control tracks, click *Deploy HEAD Commit* again, re-run *NPM Install* if dependencies changed, run `npx prisma migrate deploy` if the schema changed, then restart the app — `server.js` rebuilds from the new source on every start, so there's no `.next` folder to manually clear. Or skip all of that by hand — see *Auto-deploy from GitHub* below.
 
+### Staging copy at a sub-path (crm.gotka.com/staging)
+
+A second cPanel Node app can run a test copy of the CRM under a folder of the live domain instead of its own subdomain:
+
+- **Set `NEXT_PUBLIC_BASE_PATH=/staging`** in that app's environment variables (with its own `DATABASE_URL`, a different `SESSION_SECRET` and `DEPLOY_WEBHOOK_SECRET`, `DEPLOY_BRANCH=staging` and `SITE_URL=https://crm.gotka.com/staging`). Next builds every link, asset and redirect under `/staging` (`src/lib/base-path.ts`); `server.js` puts the prefix back if the host strips it.
+- **Gated and unindexed:** with a base path set, every page needs a staff login except `/api/deploy/webhook` and `/api/health`, and every response carries `X-Robots-Tag: noindex, nofollow`.
+- **Its own cookies:** session cookies get a `__staging` suffix and the `/staging` path, so signing in to staging never signs you out of the live CRM.
+- **Its own empty database:** run `npm run setup-fresh-database` once (it refuses a database that already has tables), then `npm run create-user -- --email=... --name=...`. Don't copy the live database: it holds real contacts and WhatsApp/email settings, so a test could message real people.
+- **Auto-deploy:** a second GitHub webhook pointing at `https://crm.gotka.com/staging/api/deploy/webhook` with the staging app's own secret. Pushes to `staging` deploy there; the live webhook ignores them.
+- Its Application root must be a folder **outside** the live app's root (e.g. `crm-staging`), so the live build never picks up its files.
+
 ### Auto-deploy from GitHub (optional)
 
 A push to one branch does everything the manual redeploy steps above do — pull, install (only if `package-lock.json` changed), migrate, restart — without touching cPanel. This only works when the Application root *is* the Git checkout directory itself (the simpler setup the Troubleshooting section below already assumes, not the separate-`DEPLOYPATH`-copy one) — the deploy script runs `git reset --hard` directly on the Application root.

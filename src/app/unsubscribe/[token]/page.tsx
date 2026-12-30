@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/base-path";
 import { db } from "@/lib/db";
 import { confirmUnsubscribe } from "@/app/actions/newsletter-unsubscribe";
 import { Card, CardBody } from "@/components/ui/card";
@@ -14,7 +15,7 @@ export default async function UnsubscribePage({ params }: { params: Promise<{ to
     <div className="min-h-full bg-slate-50 px-4 py-12 dark:bg-neutral-950">
       <div className="mx-auto w-full max-w-md">
         <div className="mb-6 flex items-center justify-center gap-2">
-          <img src="/icon-192.png" alt="" className="h-9 w-9 shrink-0" />
+          <img src={withBasePath("/icon-192.png")} alt="" className="h-9 w-9 shrink-0" />
           <span className="text-lg font-semibold text-slate-900 dark:text-slate-100">Gotka</span>
         </div>
 

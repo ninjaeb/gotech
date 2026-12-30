@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/base-path";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -40,7 +41,7 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ id
               <img src={logoUrl} alt="" className="h-8 w-auto" />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element -- static app icon
-              <img src="/icon-192.png" alt="" className="h-8 w-8 shrink-0" />
+              <img src={withBasePath("/icon-192.png")} alt="" className="h-8 w-8 shrink-0" />
             )}
             <span className="text-base font-semibold text-slate-900 dark:text-slate-100">{brand}</span>
           </div>
@@ -61,7 +62,7 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ id
           ) : quote.derived === "superseded" && quote.supersededBy ? (
             <p className="rounded-md bg-amber-50 px-3 py-2.5 text-center text-sm font-medium text-amber-700 dark:bg-amber-950 dark:text-amber-300">
               This quote has been replaced by a newer revision.{" "}
-              <Link href={`/q/${quote.supersededBy.shareKey}`} className="underline">
+              <Link href={withBasePath(`/q/${quote.supersededBy.shareKey}`)} className="underline">
                 View revision {quote.supersededBy.revision}
               </Link>
             </p>

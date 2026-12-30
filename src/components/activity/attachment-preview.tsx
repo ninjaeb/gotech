@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/lib/base-path";
 import { useEffect, useState } from "react";
 import { FileText, X } from "lucide-react";
 
@@ -12,7 +13,7 @@ export type AttachmentInfo = { id: string; fileName: string; mimeType: string };
 // plain paste/upload on a note or a task's description, served from
 // /api/attachments/[id] rather than the WhatsApp media route.
 export function AttachmentPreview({ attachment, className }: { attachment: AttachmentInfo; className?: string }) {
-  const url = `/api/attachments/${attachment.id}`;
+  const url = withBasePath(`/api/attachments/${attachment.id}`);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {

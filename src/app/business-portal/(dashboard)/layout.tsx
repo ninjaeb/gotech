@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/base-path";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePartner } from "@/lib/auth/dal";
@@ -61,7 +62,7 @@ export default async function PartnerLayout({ children }: { children: React.Reac
         <header className="sticky top-0 z-20 border-b border-slate-200 bg-white dark:border-neutral-800 dark:bg-neutral-900 sm:hidden">
           <div className="flex w-full items-center gap-3 px-4 py-3">
             <Link href="/business-portal" className="flex shrink-0 items-center gap-2">
-              <img src="/icon-192.png" alt="" className="h-8 w-8 shrink-0" />
+              <img src={withBasePath("/icon-192.png")} alt="" className="h-8 w-8 shrink-0" />
               <span className="text-lg font-semibold text-slate-900 dark:text-slate-100">Business Portal</span>
             </Link>
             <div className="ml-auto flex shrink-0 items-center gap-1">

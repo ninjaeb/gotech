@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/lib/base-path";
 import { useActionState } from "react";
 import { disconnectGoogleCalendar } from "@/app/actions/google-calendar";
 import { buttonClasses } from "@/components/ui/button";
@@ -40,7 +41,7 @@ export function GoogleCalendarAccountForm({ account }: { account: ConnectedAccou
   }
 
   return (
-    <form method="post" action="/api/auth/google-calendar">
+    <form method="post" action={withBasePath("/api/auth/google-calendar")}>
       <button type="submit" className={buttonClasses("secondary", "sm")}>
         Connect Google Calendar
       </button>

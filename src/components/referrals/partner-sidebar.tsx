@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/lib/base-path";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
@@ -40,7 +41,7 @@ export function PartnerSidebar({
         href="/business-portal"
         className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 px-5 dark:border-neutral-800"
       >
-        <img src="/icon-192.png" alt="" className="h-7 w-7 shrink-0" />
+        <img src={withBasePath("/icon-192.png")} alt="" className="h-7 w-7 shrink-0" />
         <span className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">Business Portal</span>
       </Link>
 

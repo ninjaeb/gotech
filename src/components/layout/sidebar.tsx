@@ -1,10 +1,12 @@
 "use client";
 
+import { withBasePath } from "@/lib/base-path";
 import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Banknote,
+  ReceiptText,
   Building2,
   CheckSquare,
   FolderKanban,
@@ -52,6 +54,7 @@ const NAV_ITEMS = [
   { href: "/system/leaderboard", label: "Leaderboard", icon: Trophy, roles: ["ADMIN", "SALES"], iconColor: "text-amber-400" },
   { href: "/system/referrals", label: "Referrals", icon: Handshake, roles: ["ADMIN"], iconColor: "text-teal-400" },
   { href: "/system/payables", label: "Payables", icon: Banknote, roles: ["ADMIN"], iconColor: "text-lime-400" },
+  { href: "/system/payment-vouchers", label: "Payment vouchers", icon: ReceiptText, roles: ["ADMIN"], iconColor: "text-emerald-400" },
   { href: "/system/profit", label: "Profit", icon: PiggyBank, roles: ["ADMIN"], iconColor: "text-green-400" },
   { href: "/system/settings", label: "Settings", icon: Settings, roles: null, iconColor: "text-slate-400" },
 ];
@@ -75,7 +78,7 @@ export function Sidebar({
   return (
     <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-800 bg-slate-950 sm:flex">
       <div className="flex h-14 items-center gap-2 border-b border-slate-800 px-5">
-        <img src="/icon-192.png" alt="" className="h-7 w-7 shrink-0" />
+        <img src={withBasePath("/icon-192.png")} alt="" className="h-7 w-7 shrink-0" />
         <span className="text-sm font-semibold text-slate-100">Gotka CRM</span>
         <div className="ml-auto flex items-center gap-1">
           <NotificationBell notifications={notifications} unreadCount={unreadNotificationCount} align="left" />

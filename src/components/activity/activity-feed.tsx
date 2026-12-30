@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/base-path";
 import {
   MessageSquare,
   MessageCircle,
@@ -71,7 +72,7 @@ export function ActivityFeed({
                   <WhatsAppMediaPreview
                     media={{
                       type: activity.whatsappMediaType,
-                      url: `/api/whatsapp/media/${activity.id}`,
+                      url: withBasePath(`/api/whatsapp/media/${activity.id}`),
                       mimeType: activity.whatsappMediaMimeType ?? "application/octet-stream",
                       name: activity.whatsappMediaName,
                     }}
